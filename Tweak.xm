@@ -70,11 +70,9 @@ static void NPGUpdateMaterial(UIView *material) {
     overlay.layer.cornerCurve = kCACornerCurveContinuous;
     overlay.layer.masksToBounds = YES;
     overlay.layer.borderWidth = 1.0 / MAX(material.traitCollection.displayScale, 1.0);
-    BOOL dark = material.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    overlay.layer.borderColor = [UIColor colorWithWhite:(dark ? 0.70 : 1.0)
-                                                    alpha:(dark ? 0.14 : 0.55)].CGColor;
-    CGFloat tintAlpha = UIAccessibilityIsReduceTransparencyEnabled() ? 1.0 : (dark ? 0.76 : 0.22);
-    overlay.contentView.backgroundColor = [UIColor colorWithWhite:(dark ? 0.04 : 1.0) alpha:tintAlpha];
+    overlay.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    // No additional white/black surface tint: retain only live system blur.
+    overlay.contentView.backgroundColor = UIColor.clearColor;
 
     material.hidden = YES;
     objc_setAssociatedObject(material, NPGInstallingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

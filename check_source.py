@@ -10,8 +10,9 @@ assert 'PLPlatterView' in src and 'NCNotificationListCell' in src
 assert 'NCNotificationShortLookView' in src
 assert 'platters' in src and 'NCNotification' in src
 assert 'UIBlurEffectStyleSystemChromeMaterialLight' in src
-assert 'dark ? 0.76 : 0.22' in src and 'dark ? 0.04 : 1.0' in src
-assert 'dark ? 0.70 : 1.0' in src and 'dark ? 0.14 : 0.55' in src
+assert 'overlay.contentView.backgroundColor = UIColor.clearColor' in src
+assert 'dark ? 0.76 : 0.22' not in src and 'dark ? 0.04 : 1.0' not in src
+assert 'dark ? 0.70 : 1.0' not in src
 assert 'sigma: CGFloat = 2.8' not in src  # card shadow is inherited from system platter
 assert 'NPGOrigPlatterLayout' in src and 'NPGOrigPlatterDidMove' in src
 assert 'layoutSubviews' in src and 'didMoveToWindow' in src
