@@ -5,7 +5,6 @@
 #import <stdlib.h>
 
 @interface NPGGlassPlatterView ()
-@property(nonatomic,strong) UIVisualEffectView *platter;
 @property(nonatomic,strong) CALayer *shadowLayer;
 @property(nonatomic,strong) CALayer *edgeShadeLayer;
 @property(nonatomic,strong) CALayer *edgeGlowLayer;
@@ -13,7 +12,7 @@
 @property(nonatomic) CGSize shadowSize;
 @property(nonatomic) CGFloat shadowCornerRadius;
 - (void)npg_setup;
-- (void)npg_updateAppearance;
+- (void)npg_updateEdgeAppearance;
 - (void)npg_updateEdges;
 - (void)npg_updateShadow;
 - (CGRect)npg_chromeRect;
@@ -58,11 +57,6 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     _shadowLayer = [CALayer layer];
     _shadowLayer.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
     [self.layer addSublayer:_shadowLayer];
-    _platter = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialLight]];
-    _platter.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
-    _platter.userInteractionEnabled = NO;
-    _platter.clipsToBounds = YES;
-    [self addSubview:_platter];
     _edgeShadeLayer = [CALayer layer];
     _edgeGlowLayer = [CALayer layer];
     NSDictionary *actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
@@ -70,7 +64,7 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [_edgeGlowLayer setCompositingFilter:@"plusL"];
     [self.layer addSublayer:_edgeShadeLayer];
     [self.layer addSublayer:_edgeGlowLayer];
-    [self npg_updateAppearance];
+    [self npg_updateEdgeAppearance];
 }
 
 - (void)setGlassCornerRadius:(CGFloat)glassCornerRadius {
@@ -87,12 +81,6 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [super layoutSubviews];
     if (CGRectGetHeight(self.bounds) <= 2 || CGRectGetWidth(self.bounds) <= 2) return;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
-    CGRect chrome = [self npg_chromeRect];
-    CGRect body = CGRectInset(chrome, kBodyInset, kBodyInset);
-    self.platter.frame = body;
-    CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(CGRectGetWidth(body), CGRectGetHeight(body))/2.0;
-    self.platter.layer.cornerRadius = radius;
-    self.platter.layer.cornerCurve = kCACornerCurveContinuous;
     [self npg_updateEdges];
     [self npg_updateShadow];
     [CATransaction commit];
@@ -101,10 +89,10 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous])
-        [self npg_updateAppearance];
+        [self npg_updateEdgeAppearance];
 }
 
-- (void)npg_updateAppearance {
+- (void)npg_updateEdgeAppearance {
     self.edgeKey = nil;
     [self setNeedsLayout];
 }
