@@ -97,23 +97,36 @@ static UIImage *NPGCreateFixedRegularImage(BOOL dark, CGFloat intensity) {
     const size_t width = 256, height = 256;
     NSMutableData *data = [NSMutableData dataWithLength:width * height * 4];
     uint8_t *pixels = data.mutableBytes;
+    CGFloat strength = fmin(fmax(intensity, 0.0), 1.0);
     for (size_t y = 0; y < height; y++) {
         for (size_t x = 0; x < width; x++) {
-            CGFloat u = (CGFloat)x / width, v = (CGFloat)y / height;
-            CGFloat cloud = sin((u * 3.0 + v * 2.0) * 2.0 * M_PI) * 0.45 +
-                            cos((u * 2.0 - v * 3.0) * 2.0 * M_PI) * 0.35 +
-                            sin((u + v) * 2.0 * M_PI) * 0.20;
+            CGFloat u = ((CGFloat)x + 0.5) / width, v = ((CGFloat)y + 0.5) / height;
+            CGFloat cloudA = sin((u * 1.7 + v * 1.2) * 2.0 * M_PI);
+            CGFloat cloudB = cos((u * 1.1 - v * 1.9) * 2.0 * M_PI);
+            CGFloat cloudC = sin((u * 2.4 + v * 0.6) * 2.0 * M_PI);
+            CGFloat cloud = 0.48 * cloudA + 0.34 * cloudB + 0.18 * cloudC;
             uint32_t hash = (uint32_t)(x * 374761393u + y * 668265263u);
             hash = (hash ^ (hash >> 13)) * 1274126177u;
             CGFloat grain = ((CGFloat)(hash ^ (hash >> 16)) / 4294967295.0) - 0.5;
-            CGFloat base = dark ? 0.17 : 0.92;
-            CGFloat topLight = (1.0 - v) * (dark ? 0.012 : 0.018);
-            CGFloat variation = intensity * ((dark ? 0.025 : 0.018) * cloud + (dark ? 0.022 : 0.016) * grain);
-            CGFloat value = fmin(fmax(base + topLight + variation, 0.0), 1.0);
+            CGFloat topSheen = pow(fmax(0.0, 1.0 - v), 2.0);
+            CGFloat sideGlow = exp(-pow((u - 0.12) / 0.20, 2.0));
+            CGFloat values[3];
+            if (dark) {
+                CGFloat base = 0.145 + 0.018 * topSheen;
+                CGFloat haze = strength * (0.018 * cloud + 0.004 * grain);
+                values[0] = base + haze;
+                values[1] = base + 0.008 + haze;
+                values[2] = base + 0.022 + haze + 0.006 * sideGlow;
+            } else {
+                CGFloat base = 0.845 + 0.030 * topSheen;
+                CGFloat haze = strength * (0.022 * cloud + 0.005 * grain);
+                values[0] = base - 0.010 + haze + 0.010 * sideGlow;
+                values[1] = base + haze + 0.008 * sideGlow;
+                values[2] = base + 0.025 + haze + 0.015 * sideGlow;
+            }
             size_t offset = (y * width + x) * 4;
-            pixels[offset] = (uint8_t)lrint(value * 255.0);
-            pixels[offset + 1] = (uint8_t)lrint(fmin(value + (dark ? 0.004 : 0.006), 1.0) * 255.0);
-            pixels[offset + 2] = (uint8_t)lrint(fmin(value + (dark ? 0.012 : 0.018), 1.0) * 255.0);
+            for (size_t channel = 0; channel < 3; channel++)
+                pixels[offset + channel] = (uint8_t)lrint(fmin(fmax(values[channel], 0.0), 1.0) * 255.0);
             pixels[offset + 3] = 255;
         }
     }
