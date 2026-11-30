@@ -119,7 +119,7 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     _platter.clipsToBounds = YES;
     _opacityMaskView = [UIView new];
     _opacityMaskView.backgroundColor = UIColor.whiteColor;
-    _platter.contentView.maskView = _opacityMaskView;
+    _platter.maskView = _opacityMaskView;
     [self addSubview:_platter];
     self.glassOpacity = NPGReadGlassOpacity();
     _shadowLayer = [CALayer layer];
@@ -173,8 +173,10 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
 }
 
 - (void)npg_applyGlassOpacity {
-    _opacityMaskView.frame = _platter.contentView.bounds;
+    _opacityMaskView.frame = _platter.bounds;
     _opacityMaskView.alpha = self.glassOpacity;
+    // Reset the UIVisualEffectView mask so UIKit rebuilds its internal copies.
+    _platter.maskView = _opacityMaskView;
     _shadowLayer.opacity = self.glassOpacity;
     _edgeShadeLayer.opacity = self.glassOpacity;
     _edgeGlowLayer.opacity = self.glassOpacity;

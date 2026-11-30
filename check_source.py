@@ -18,7 +18,9 @@ for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChro
     assert value in npg, value
 assert 'NPGReadBlurIntensity' in npg and 'NPGReadGlassOpacity' in npg
 assert 'kNPGGlassOpacityKey' in npg and 'GlassOpacityPercent' in npg
-assert 'contentView.maskView = _opacityMaskView' in npg
+assert '_platter.maskView = _opacityMaskView' in npg
+assert '_opacityMaskView.frame = _platter.bounds' in npg
+assert 'contentView.maskView = _opacityMaskView' not in npg
 assert 'glassOpacity' in header and 'npg_applyGlassOpacity' in npg
 assert 'return (index >= 0 && index <= 19) ? index : 9' in npg
 assert 'self.backgroundColor = UIColor.clearColor' in npg
@@ -30,7 +32,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.9' in control
+assert 'Version: 0.1.10' in control
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
 entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())
