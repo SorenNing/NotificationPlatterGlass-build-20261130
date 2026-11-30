@@ -9,8 +9,10 @@ assert 'MTMaterialView' in src
 assert 'PLPlatterView' in src and 'NCNotificationListCell' in src
 assert 'NCNotificationShortLookView' in src
 assert 'platters' in src and 'NCNotification' in src
-assert 'UIBlurEffectStyleSystemChromeMaterialLight' in src
-assert 'overlay.contentView.backgroundColor = UIColor.clearColor' in src
+assert 'UIBlurEffect' not in src and 'initWithEffect:' not in src
+assert 'UIVisualEffectView.class' in src  # skip traversing system effect subtree
+assert 'overlay.backgroundColor = UIColor.clearColor' in src
+assert 'overlay.opaque = NO' in src
 assert 'dark ? 0.76 : 0.22' not in src and 'dark ? 0.04 : 1.0' not in src
 assert 'dark ? 0.70 : 1.0' not in src
 assert 'sigma: CGFloat = 2.8' not in src  # card shadow is inherited from system platter

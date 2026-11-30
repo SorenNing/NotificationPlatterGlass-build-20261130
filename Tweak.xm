@@ -31,7 +31,7 @@ static BOOL NPGIsTargetMaterial(UIView *view) {
 }
 
 static void NPGRestoreMaterial(UIView *material) {
-    UIVisualEffectView *overlay = objc_getAssociatedObject(material, NPGOverlayKey);
+    UIView *overlay = objc_getAssociatedObject(material, NPGOverlayKey);
     if (overlay == nil) return;
     [overlay removeFromSuperview];
     objc_setAssociatedObject(material, NPGOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -39,7 +39,7 @@ static void NPGRestoreMaterial(UIView *material) {
 }
 
 static void NPGUpdateMaterial(UIView *material) {
-    UIVisualEffectView *oldOverlay = objc_getAssociatedObject(material, NPGOverlayKey);
+    UIView *oldOverlay = objc_getAssociatedObject(material, NPGOverlayKey);
     if (!NSThread.isMainThread || CGRectIsEmpty(material.bounds)) return;
     if (!NPGIsTargetMaterial(material) || material.superview == nil) {
         NPGRestoreMaterial(material);
@@ -49,14 +49,13 @@ static void NPGUpdateMaterial(UIView *material) {
     objc_setAssociatedObject(material, NPGInstallingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIView *parent = material.superview;
-    UIVisualEffectView *overlay = oldOverlay;
+    UIView *overlay = oldOverlay;
     if (overlay == nil || overlay.superview != parent) {
         [overlay removeFromSuperview];
-        overlay = [[UIVisualEffectView alloc] initWithEffect:
-                   [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialLight]];
+        overlay = [[UIView alloc] initWithFrame:CGRectZero];
+        overlay.backgroundColor = UIColor.clearColor;
+        overlay.opaque = NO;
         overlay.userInteractionEnabled = NO;
-        overlay.clipsToBounds = YES;
-        overlay.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
         NSUInteger index = [parent.subviews indexOfObjectIdenticalTo:material];
         if (index == NSNotFound) index = 0;
         [parent insertSubview:overlay atIndex:index];
@@ -71,8 +70,6 @@ static void NPGUpdateMaterial(UIView *material) {
     overlay.layer.masksToBounds = YES;
     overlay.layer.borderWidth = 1.0 / MAX(material.traitCollection.displayScale, 1.0);
     overlay.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
-    // No additional white/black surface tint: retain only live system blur.
-    overlay.contentView.backgroundColor = UIColor.clearColor;
 
     material.hidden = YES;
     objc_setAssociatedObject(material, NPGInstallingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
