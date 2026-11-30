@@ -1,17 +1,17 @@
-# NotificationPlatterGlass 0.1.10
+# NotificationPlatterGlass 0.1.11
 
 SpringBoard notification-card experiment for iOS 17.2.1, based on the independently extracted `GlassPlatterView` from 27TabBar 0.2.50.
 
 ## Native Settings
 
-The PreferenceLoader entry **通知卡片玻璃** uses standard iOS Settings rows (no custom-drawn UI):
+The PreferenceLoader entry **通知卡片玻璃** uses standard iOS Settings rows, with no custom-drawn settings UI:
 
 - **模糊样式** — 20 UIKit presets; default `systemChromeMaterialLight` (index 9).
-- **模糊强度** — native slider, 0–100%; default 100%. Controls `UIViewPropertyAnimator.fractionComplete` from no effect to the selected preset, not a physical radius.
-- **玻璃透明度** — independent native slider, 0–100%; default 100%. A UIKit mask is applied to the complete visual-effect view (including its internal blur), revealing the original notification-card background as transparency increases.
+- **模糊强度** — native slider, 0–100%; default 100%. Controls the selected preset effect progress.
+- **玻璃透明度** — separate native slider, 0–100%; default 100%. The original notification system material remains visible as the base blur; the configurable platter is layered above it, so reducing its opacity reveals the still-blurred original material rather than a sharp wallpaper.
 
-All three preferences use the `com.ning.notificationplatterglass` domain and trigger a Darwin notification for immediate updates to visible cards. The independent rim shade, `plusL` glow, raster shadow, and rounded-corner adaptation remain unchanged.
+All preferences use the `com.ning.notificationplatterglass` domain and notify visible cards immediately. The custom overlay retains its rim shade, `plusL` glow, raster shadow and rounded-corner adaptation.
 
 ## Validation limits
 
-The package targets RootHide arm64e only. Static checks and compilation are not device visual validation; confirm Settings displays all three controls, changes persist, and cards behave correctly on the lock screen and in banners. CI does not install or restart SpringBoard.
+This package targets RootHide arm64e only. Static checks and compilation are not on-device visual validation. Verify all three Settings controls and inspect opacity at low/mid/high values on-device. CI does not install or restart SpringBoard.

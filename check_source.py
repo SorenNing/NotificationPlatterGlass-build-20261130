@@ -26,13 +26,17 @@ assert 'return (index >= 0 && index <= 19) ? index : 9' in npg
 assert 'self.backgroundColor = UIColor.clearColor' in npg
 assert 'NPGGlassPlatterView.m' in makefile and 'Accelerate' in makefile
 assert 'glassCornerRadius' in header
-assert 'material.hidden = YES' in src
+assert 'material.hidden = NO' in src
+assert 'materialIndex + 1' in src
+assert 'overlayIndex' in src
+assert 'material.hidden = YES' not in src
+assert 'system material remains visible as the base blur' in (root / 'README.md').read_text()
 assert 'overlay.frame = [material convertRect:material.bounds toView:parent]' in src
 assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.10' in control
+assert 'Version: 0.1.11' in control
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
 entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())

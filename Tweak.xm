@@ -60,23 +60,27 @@ static void NPGUpdateMaterial(UIView *material) {
     UIView *platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
     if (platterHost == nil) platterHost = parent;
     NPGGlassPlatterView *overlay = oldOverlay;
+    NSUInteger materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
+    if (materialIndex == NSNotFound) materialIndex = 0;
+    NSUInteger overlayIndex = MIN(materialIndex + 1, parent.subviews.count);
     if (overlay == nil || overlay.superview != parent) {
         [overlay removeFromSuperview];
         overlay = [[NPGGlassPlatterView alloc] initWithFrame:CGRectZero];
-        NSUInteger index = [parent.subviews indexOfObjectIdenticalTo:material];
-        if (index == NSNotFound) index = 0;
-        [parent insertSubview:overlay atIndex:index];
+        [parent insertSubview:overlay atIndex:overlayIndex];
         objc_setAssociatedObject(material, NPGOverlayKey, overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else if ([parent.subviews indexOfObjectIdenticalTo:overlay] != overlayIndex) {
+        [parent insertSubview:overlay atIndex:overlayIndex];
     }
 
-    // Match the visible system material bounds exactly; PLPlatterView can include offsets/padding.
+    // Keep the native material visible underneath; the opacity slider reveals
+    // this blurred base instead of exposing an unblurred wallpaper.
     overlay.frame = [material convertRect:material.bounds toView:parent];
     CGFloat originalRadius = material.layer.cornerRadius;
     if (originalRadius <= 0) originalRadius = platterHost.layer.cornerRadius;
     if (originalRadius <= 0) originalRadius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
     overlay.glassCornerRadius = originalRadius;
 
-    material.hidden = YES;
+    material.hidden = NO;
     objc_setAssociatedObject(material, NPGInstallingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
