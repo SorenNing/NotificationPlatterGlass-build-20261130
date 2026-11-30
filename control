@@ -1,6 +1,6 @@
 Package: com.ning.notificationplatterglass
 Name: 通知卡片玻璃
-Version: 0.1.2
+Version: 0.1.3
 Architecture: iphoneos-arm
 Description: 将通知中心单张通知卡片的背景材质替换为底栏玻璃风格。
 Maintainer: Ning

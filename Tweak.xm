@@ -52,10 +52,12 @@ static void NPGUpdateMaterial(UIView *material) {
     UIView *overlay = oldOverlay;
     if (overlay == nil || overlay.superview != parent) {
         [overlay removeFromSuperview];
-        overlay = [[UIView alloc] initWithFrame:CGRectZero];
+        overlay = [[UIVisualEffectView alloc] initWithEffect:
+                   [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialLight]];
         overlay.backgroundColor = UIColor.clearColor;
         overlay.opaque = NO;
         overlay.userInteractionEnabled = NO;
+        ((UIVisualEffectView *)overlay).contentView.backgroundColor = UIColor.clearColor;
         NSUInteger index = [parent.subviews indexOfObjectIdenticalTo:material];
         if (index == NSNotFound) index = 0;
         [parent insertSubview:overlay atIndex:index];
