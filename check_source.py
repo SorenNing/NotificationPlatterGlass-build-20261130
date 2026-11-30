@@ -32,7 +32,14 @@ assert 'no live blur' in (root / 'README.md').read_text()
 assert 'EdgeBrightnessPercent' in npg and 'EdgeThicknessPercent' in npg
 assert 'NPGFixedEdgeImage' not in npg and 'contentsCenter' not in npg
 assert 'edgeBrightness' in header and 'edgeThickness' in header
-assert 'npg_makeEdgeImage:frame.size' in npg
+assert 'NPGMaterialRescanInterval = 1.50' in src
+assert 'NPGMaterialValidatedKey, nil' in src
+assert 'cache.allObjects' in src
+assert 'NPGCollectMaterials(root, cache)' in src
+assert 'CGRectEqualToRect(overlay.frame, overlayFrame)' in src
+assert '_shadowLayer.superlayer != self.layer || _shadowLayer.zPosition != -1.0' in npg
+assert '_dynamicBlurView.maskView != _blurOpacityMaskView' in npg
+assert 'NPGCachedEdgeImage' in npg
 assert 'self.edgeKey = key' in npg and 'self.edgeShadeLayer.contents' in npg
 assert '0.50 + thickness' in npg
 assert 'CGFloat nx = 0, ny = dy < 0 ? -1 : 1' in npg
@@ -50,12 +57,12 @@ assert 'material.hidden = NO' in src  # restored only when the target hierarchy 
 assert 'material.hidden = YES' in src  # original system material stays hidden while plugin blur is active
 assert 'materialIndex + 1' in src and 'overlayIndex' in src
 assert 'native material stays hidden' in (root / 'README.md').read_text() or 'native material' not in (root / 'README.md').read_text()
-assert 'overlay.frame = [material convertRect:material.bounds toView:parent]' in src
+assert 'CGRect overlayFrame = [material convertRect:material.bounds toView:parent]' in src
 assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.20' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.21' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())

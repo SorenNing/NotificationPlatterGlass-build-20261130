@@ -8,6 +8,10 @@
 // -> MTMaterialView whose MTMaterialLayer recipe is the notification platters group.
 static const void *NPGOverlayKey = &NPGOverlayKey;
 static const void *NPGInstallingKey = &NPGInstallingKey;
+static const void *NPGMaterialCacheKey = &NPGMaterialCacheKey;
+static const void *NPGMaterialScanTimeKey = &NPGMaterialScanTimeKey;
+static const void *NPGMaterialValidatedKey = &NPGMaterialValidatedKey;
+static const CFTimeInterval NPGMaterialRescanInterval = 1.50;
 static IMP NPGOrigPlatterLayout;
 static IMP NPGOrigPlatterDidMove;
 
@@ -47,49 +51,79 @@ static void NPGRestoreMaterial(UIView *material) {
 }
 
 static void NPGUpdateMaterial(UIView *material) {
-    NPGGlassPlatterView *oldOverlay = objc_getAssociatedObject(material, NPGOverlayKey);
     if (!NSThread.isMainThread || CGRectIsEmpty(material.bounds)) return;
-    if (!NPGIsTargetMaterial(material) || material.superview == nil) {
+    if (![objc_getAssociatedObject(material, NPGMaterialValidatedKey) boolValue] && !NPGIsTargetMaterial(material)) {
         NPGRestoreMaterial(material);
         return;
     }
-    if ([objc_getAssociatedObject(material, NPGInstallingKey) boolValue]) return;
-    objc_setAssociatedObject(material, NPGInstallingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-
     UIView *parent = material.superview;
-    UIView *platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
-    if (platterHost == nil) platterHost = parent;
-    NPGGlassPlatterView *overlay = oldOverlay;
+    if (parent == nil) { NPGRestoreMaterial(material); return; }
+    NPGGlassPlatterView *overlay = objc_getAssociatedObject(material, NPGOverlayKey);
+    if ([objc_getAssociatedObject(material, NPGInstallingKey) boolValue]) return;
+    CGRect overlayFrame = [material convertRect:material.bounds toView:parent];
+    CGFloat radius = material.layer.cornerRadius;
+    UIView *platterHost = nil;
+    if (radius <= 0) {
+        platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
+        if (platterHost == nil) platterHost = parent;
+        radius = platterHost.layer.cornerRadius;
+    }
+    if (radius <= 0) radius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
+    if (overlay != nil && overlay.superview == parent && material.hidden &&
+        CGRectEqualToRect(overlay.frame, overlayFrame) && fabs(overlay.glassCornerRadius - radius) < 0.01) return;
+    objc_setAssociatedObject(material, NPGInstallingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (platterHost == nil) {
+        platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
+        if (platterHost == nil) platterHost = parent;
+    }
     NSUInteger materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
     if (materialIndex == NSNotFound) materialIndex = 0;
     NSUInteger overlayIndex = MIN(materialIndex + 1, parent.subviews.count);
     if (overlay == nil || overlay.superview != parent) {
-        [overlay removeFromSuperview];
         overlay = [[NPGGlassPlatterView alloc] initWithFrame:CGRectZero];
         [parent insertSubview:overlay atIndex:overlayIndex];
         objc_setAssociatedObject(material, NPGOverlayKey, overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(material, NPGMaterialValidatedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     } else if ([parent.subviews indexOfObjectIdenticalTo:overlay] != overlayIndex) {
         [parent insertSubview:overlay atIndex:overlayIndex];
     }
-
-    // Keep the plugin-owned blur as the only visible material surface.
-    overlay.frame = [material convertRect:material.bounds toView:parent];
-    CGFloat originalRadius = material.layer.cornerRadius;
-    if (originalRadius <= 0) originalRadius = platterHost.layer.cornerRadius;
-    if (originalRadius <= 0) originalRadius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
-    overlay.glassCornerRadius = originalRadius;
-
-    material.hidden = YES;
+    if (!CGRectEqualToRect(overlay.frame, overlayFrame)) overlay.frame = overlayFrame;
+    if (fabs(overlay.glassCornerRadius - radius) > 0.01) overlay.glassCornerRadius = radius;
+    if (!material.hidden) material.hidden = YES;
     objc_setAssociatedObject(material, NPGInstallingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
-static void NPGVisitMaterials(UIView *root) {
-    for (UIView *child in [root.subviews copy]) {
+static void NPGCollectMaterials(UIView *root, NSHashTable<UIView *> *materials) {
+    for (UIView *child in root.subviews) {
         if ([NSStringFromClass(child.class) isEqualToString:@"MTMaterialView"]) {
-            NPGUpdateMaterial(child);
+            [materials addObject:child];
         } else if (![child isKindOfClass:UIVisualEffectView.class]) {
-            NPGVisitMaterials(child);
+            NPGCollectMaterials(child, materials);
         }
+    }
+}
+
+static void NPGVisitMaterials(UIView *root) {
+    if (!NSThread.isMainThread) return;
+    NSHashTable<UIView *> *cache = objc_getAssociatedObject(root, NPGMaterialCacheKey);
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval lastScan = [objc_getAssociatedObject(root, NPGMaterialScanTimeKey) doubleValue];
+    BOOL needsScan = cache == nil || now - lastScan >= NPGMaterialRescanInterval;
+    if (needsScan) {
+        if (cache == nil) cache = [NSHashTable weakObjectsHashTable];
+        for (UIView *material in cache.allObjects)
+            objc_setAssociatedObject(material, NPGMaterialValidatedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NPGCollectMaterials(root, cache);
+        objc_setAssociatedObject(root, NPGMaterialCacheKey, cache, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(root, NPGMaterialScanTimeKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    for (UIView *material in cache.allObjects) {
+        if (material.superview == nil || ![material isDescendantOfView:root]) {
+            NPGRestoreMaterial(material);
+            [cache removeObject:material];
+            continue;
+        }
+        NPGUpdateMaterial(material);
     }
 }
 

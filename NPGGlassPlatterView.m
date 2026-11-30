@@ -175,6 +175,26 @@ static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
     return CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
 }
 
+static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, CGFloat scale,
+                                     BOOL dark, CGFloat brightness, CGFloat thickness, BOOL glow) {
+    static NSCache<NSString *, UIImage *> *cache;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{ cache = [NSCache new]; cache.countLimit = 48; cache.totalCostLimit = 24 * 1024 * 1024; });
+    NSString *key = [NSString stringWithFormat:@"%.2f:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f:%.2f:%d:%.3f:%.3f:%d",
+        size.width, size.height, body.origin.x, body.origin.y, body.size.width, body.size.height,
+        radius, scale, dark, brightness, thickness, glow];
+    UIImage *cached = [cache objectForKey:key];
+    if (cached.CGImage) return cached.CGImage;
+    CGImageRef image = [NPGGlassPlatterView npg_makeEdgeImage:size body:body radius:radius scale:scale
+        dark:dark brightness:brightness thickness:thickness antialias:YES glow:glow];
+    if (image) {
+        cached = [UIImage imageWithCGImage:image scale:scale orientation:UIImageOrientationUp];
+        [cache setObject:cached forKey:key cost:CGImageGetBytesPerRow(image) * CGImageGetHeight(image)];
+        CGImageRelease(image);
+    }
+    return cached.CGImage;
+}
+
 @implementation NPGGlassPlatterView
 
 + (NSArray<NSNumber *> *)darkGlow { return @[@53,@38,@25,@10,@8,@7,@6,@5,@4,@4,@3,@3,@2,@2,@2,@1,@1]; }
@@ -243,7 +263,10 @@ static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
     [super layoutSubviews];
     if (CGRectGetHeight(self.bounds) <= 2 || CGRectGetWidth(self.bounds) <= 2) return;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
-    [self.layer insertSublayer:_shadowLayer above:_platter.layer];
+    if (_shadowLayer.superlayer != self.layer || _shadowLayer.zPosition != -1.0) {
+        _shadowLayer.zPosition = -1.0;
+        [self.layer addSublayer:_shadowLayer];
+    }
     CGRect body = CGRectInset([self npg_chromeRect], kBodyInset, kBodyInset);
     _platter.frame = body;
     CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(CGRectGetWidth(body), CGRectGetHeight(body)) / 2.0;
@@ -271,10 +294,11 @@ static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
 }
 
 - (void)npg_applyBlurOpacity {
-    _blurOpacityMaskView.frame = _dynamicBlurView.bounds;
-    _blurOpacityMaskView.alpha = self.blurOpacity;
-    _dynamicBlurView.maskView = _blurOpacityMaskView;
-    _fixedMaterialView.alpha = self.blurOpacity;
+    CGRect maskFrame = _dynamicBlurView.bounds;
+    if (!CGRectEqualToRect(_blurOpacityMaskView.frame, maskFrame)) _blurOpacityMaskView.frame = maskFrame;
+    if (fabs(_blurOpacityMaskView.alpha - self.blurOpacity) > 0.001) _blurOpacityMaskView.alpha = self.blurOpacity;
+    if (_dynamicBlurView.maskView != _blurOpacityMaskView) _dynamicBlurView.maskView = _blurOpacityMaskView;
+    if (fabs(_fixedMaterialView.alpha - self.blurOpacity) > 0.001) _fixedMaterialView.alpha = self.blurOpacity;
 }
 
 - (void)setBlurOpacity:(CGFloat)blurOpacity {
@@ -405,11 +429,11 @@ static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
     if ([key isEqual:self.edgeKey]) return;
     self.edgeKey = key;
     CGRect body = CGRectOffset(CGRectInset(chrome, kBodyInset, kBodyInset), -frame.origin.x, -frame.origin.y);
-    CGImageRef shade = [NPGGlassPlatterView npg_makeEdgeImage:frame.size body:body radius:radius scale:scale dark:dark brightness:self.edgeBrightness thickness:self.edgeThickness antialias:YES glow:NO];
-    CGImageRef glow = [NPGGlassPlatterView npg_makeEdgeImage:frame.size body:body radius:radius scale:scale dark:dark brightness:self.edgeBrightness thickness:self.edgeThickness antialias:YES glow:YES];
+    CGImageRef shade = NPGCachedEdgeImage(frame.size, body, radius, scale, dark, self.edgeBrightness, self.edgeThickness, NO);
+    CGImageRef glow = NPGCachedEdgeImage(frame.size, body, radius, scale, dark, self.edgeBrightness, self.edgeThickness, YES);
     self.edgeShadeLayer.contentsScale = scale; self.edgeGlowLayer.contentsScale = scale;
-    self.edgeShadeLayer.contents = (__bridge id)shade; self.edgeGlowLayer.contents = (__bridge id)glow;
-    if (shade) CGImageRelease(shade); if (glow) CGImageRelease(glow);
+    self.edgeShadeLayer.contents = shade ? (__bridge id)shade : nil;
+    self.edgeGlowLayer.contents = glow ? (__bridge id)glow : nil;
 }
 
 - (void)npg_updateShadow {
