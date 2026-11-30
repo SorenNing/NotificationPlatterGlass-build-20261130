@@ -1,4 +1,4 @@
-# NotificationPlatterGlass 0.1.21
+# NotificationPlatterGlass 0.1.22
 
 RootHide arm64e notification-card tweak for iOS 17.2.1.
 

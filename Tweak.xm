@@ -47,6 +47,7 @@ static void NPGRestoreMaterial(UIView *material) {
     if (overlay == nil) return;
     [overlay removeFromSuperview];
     objc_setAssociatedObject(material, NPGOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(material, NPGMaterialValidatedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     material.hidden = NO;
 }
 

@@ -37,7 +37,7 @@ assert 'NPGMaterialValidatedKey, nil' in src
 assert 'cache.allObjects' in src
 assert 'NPGCollectMaterials(root, cache)' in src
 assert 'CGRectEqualToRect(overlay.frame, overlayFrame)' in src
-assert '_shadowLayer.superlayer != self.layer || _shadowLayer.zPosition != -1.0' in npg
+assert 'if (!CGRectEqualToRect(_platter.frame, body)) _platter.frame = body' in npg
 assert '_dynamicBlurView.maskView != _blurOpacityMaskView' in npg
 assert 'NPGCachedEdgeImage' in npg
 assert 'self.edgeKey = key' in npg and 'self.edgeShadeLayer.contents' in npg
@@ -62,7 +62,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.21' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.22' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())

@@ -263,21 +263,18 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     [super layoutSubviews];
     if (CGRectGetHeight(self.bounds) <= 2 || CGRectGetWidth(self.bounds) <= 2) return;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
-    if (_shadowLayer.superlayer != self.layer || _shadowLayer.zPosition != -1.0) {
-        _shadowLayer.zPosition = -1.0;
-        [self.layer addSublayer:_shadowLayer];
-    }
     CGRect body = CGRectInset([self npg_chromeRect], kBodyInset, kBodyInset);
-    _platter.frame = body;
+    if (!CGRectEqualToRect(_platter.frame, body)) _platter.frame = body;
     CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(CGRectGetWidth(body), CGRectGetHeight(body)) / 2.0;
-    _platter.layer.cornerRadius = radius;
-    _platter.layer.cornerCurve = kCACornerCurveContinuous;
-    _dynamicBlurView.frame = _platter.bounds;
-    _dynamicBlurView.layer.cornerRadius = radius;
-    _dynamicBlurView.layer.cornerCurve = kCACornerCurveContinuous;
-    _fixedMaterialView.frame = _platter.bounds;
-    _fixedMaterialView.layer.cornerRadius = radius;
-    _fixedMaterialView.layer.cornerCurve = kCACornerCurveContinuous;
+    if (fabs(_platter.layer.cornerRadius - radius) > 0.001) _platter.layer.cornerRadius = radius;
+    if (![_platter.layer.cornerCurve isEqualToString:kCACornerCurveContinuous]) _platter.layer.cornerCurve = kCACornerCurveContinuous;
+    CGRect materialBounds = _platter.bounds;
+    if (!CGRectEqualToRect(_dynamicBlurView.frame, materialBounds)) _dynamicBlurView.frame = materialBounds;
+    if (fabs(_dynamicBlurView.layer.cornerRadius - radius) > 0.001) _dynamicBlurView.layer.cornerRadius = radius;
+    if (![_dynamicBlurView.layer.cornerCurve isEqualToString:kCACornerCurveContinuous]) _dynamicBlurView.layer.cornerCurve = kCACornerCurveContinuous;
+    if (!CGRectEqualToRect(_fixedMaterialView.frame, materialBounds)) _fixedMaterialView.frame = materialBounds;
+    if (fabs(_fixedMaterialView.layer.cornerRadius - radius) > 0.001) _fixedMaterialView.layer.cornerRadius = radius;
+    if (![_fixedMaterialView.layer.cornerCurve isEqualToString:kCACornerCurveContinuous]) _fixedMaterialView.layer.cornerCurve = kCACornerCurveContinuous;
     _blurOpacityMaskView.frame = _dynamicBlurView.bounds;
     [self npg_applyBlurOpacity];
     [self npg_updateEdges];
