@@ -41,6 +41,6 @@ jobs:
           rm -f packages/*.deb
       - uses: actions/upload-artifact@v4
         with:
-          name: notification-platter-glass-0.1.4
+          name: notification-platter-glass-0.1.5
           path: packages/**/*.deb
           if-no-files-found: error

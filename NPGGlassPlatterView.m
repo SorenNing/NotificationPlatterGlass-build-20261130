@@ -13,7 +13,7 @@
 @property(nonatomic) CGSize shadowSize;
 @property(nonatomic) CGFloat shadowCornerRadius;
 - (void)npg_setup;
-- (void)npg_applyAppearanceAnimated:(BOOL)animated;
+- (void)npg_updateAppearance;
 - (void)npg_updateEdges;
 - (void)npg_updateShadow;
 - (CGRect)npg_chromeRect;
@@ -29,7 +29,6 @@ static const CGFloat kShadowSigma = 2.8;
 static const CGFloat kShadowOffset = 8.03;
 static const CGFloat kShadowOpacity = 0.012;
 static const CGFloat kRimMargin = 1.0;
-static const CGFloat kAppearanceDuration = 0.15;
 
 static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny);
 
@@ -71,7 +70,7 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [_edgeGlowLayer setCompositingFilter:@"plusL"];
     [self.layer addSublayer:_edgeShadeLayer];
     [self.layer addSublayer:_edgeGlowLayer];
-    [self npg_applyAppearanceAnimated:NO];
+    [self npg_updateAppearance];
 }
 
 - (void)setGlassCornerRadius:(CGFloat)glassCornerRadius {
@@ -102,24 +101,10 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous])
-        [self npg_applyAppearanceAnimated:(previous != nil)];
+        [self npg_updateAppearance];
 }
 
-- (void)npg_applyAppearanceAnimated:(BOOL)animated {
-    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    BOOL reduce = UIAccessibilityIsReduceTransparencyEnabled();
-    UIColor *color = [UIColor colorWithWhite:(dark ? 0.04 : 1.0) alpha:(reduce ? 1.0 : (dark ? 0.76 : 0.22))];
-    CALayer *target = self.platter.contentView.layer;
-    CGColorRef old = target.presentationLayer.backgroundColor ?: target.backgroundColor;
-    [target removeAnimationForKey:@"npgPlatterColor"];
-    target.backgroundColor = color.CGColor;
-    if (animated && old && !UIAccessibilityIsReduceMotionEnabled()) {
-        CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];
-        a.fromValue = (__bridge id)old; a.toValue = (__bridge id)color.CGColor;
-        a.duration = kAppearanceDuration;
-        a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        [target addAnimation:a forKey:@"npgPlatterColor"];
-    }
+- (void)npg_updateAppearance {
     self.edgeKey = nil;
     [self setNeedsLayout];
 }
