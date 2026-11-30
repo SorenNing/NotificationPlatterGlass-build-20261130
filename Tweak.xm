@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import "NPGGlassPlatterView.h"
 
 // Prototype scoped to the hierarchy observed on iOS 17.2.1:
 // NCNotificationListCell -> ... -> NCNotificationShortLookView -> PLPlatterView
@@ -15,6 +16,13 @@ static BOOL NPGHasClassInAncestors(UIView *view, NSString *name) {
         if ([NSStringFromClass(node.class) isEqualToString:name]) return YES;
     }
     return NO;
+}
+
+static UIView *NPGAncestorWithClass(UIView *view, NSString *name) {
+    for (UIView *node = view.superview; node != nil; node = node.superview) {
+        if ([NSStringFromClass(node.class) isEqualToString:name]) return node;
+    }
+    return nil;
 }
 
 static BOOL NPGIsTargetMaterial(UIView *view) {
@@ -39,7 +47,7 @@ static void NPGRestoreMaterial(UIView *material) {
 }
 
 static void NPGUpdateMaterial(UIView *material) {
-    UIView *oldOverlay = objc_getAssociatedObject(material, NPGOverlayKey);
+    NPGGlassPlatterView *oldOverlay = objc_getAssociatedObject(material, NPGOverlayKey);
     if (!NSThread.isMainThread || CGRectIsEmpty(material.bounds)) return;
     if (!NPGIsTargetMaterial(material) || material.superview == nil) {
         NPGRestoreMaterial(material);
@@ -49,29 +57,24 @@ static void NPGUpdateMaterial(UIView *material) {
     objc_setAssociatedObject(material, NPGInstallingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     UIView *parent = material.superview;
-    UIView *overlay = oldOverlay;
+    UIView *platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
+    if (platterHost == nil) platterHost = parent;
+    NPGGlassPlatterView *overlay = oldOverlay;
     if (overlay == nil || overlay.superview != parent) {
         [overlay removeFromSuperview];
-        overlay = [[UIVisualEffectView alloc] initWithEffect:
-                   [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialLight]];
-        overlay.backgroundColor = UIColor.clearColor;
-        overlay.opaque = NO;
-        overlay.userInteractionEnabled = NO;
-        ((UIVisualEffectView *)overlay).contentView.backgroundColor = UIColor.clearColor;
+        overlay = [[NPGGlassPlatterView alloc] initWithFrame:CGRectZero];
         NSUInteger index = [parent.subviews indexOfObjectIdenticalTo:material];
         if (index == NSNotFound) index = 0;
         [parent insertSubview:overlay atIndex:index];
         objc_setAssociatedObject(material, NPGOverlayKey, overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 
+    // Match the visible system material bounds exactly; PLPlatterView can include offsets/padding.
     overlay.frame = [material convertRect:material.bounds toView:parent];
-    CGFloat radius = material.layer.cornerRadius;
-    if (radius <= 0) radius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
-    overlay.layer.cornerRadius = radius;
-    overlay.layer.cornerCurve = kCACornerCurveContinuous;
-    overlay.layer.masksToBounds = YES;
-    overlay.layer.borderWidth = 1.0 / MAX(material.traitCollection.displayScale, 1.0);
-    overlay.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    CGFloat originalRadius = material.layer.cornerRadius;
+    if (originalRadius <= 0) originalRadius = platterHost.layer.cornerRadius;
+    if (originalRadius <= 0) originalRadius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
+    overlay.glassCornerRadius = originalRadius;
 
     material.hidden = YES;
     objc_setAssociatedObject(material, NPGInstallingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

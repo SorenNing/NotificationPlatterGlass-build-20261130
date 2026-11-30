@@ -5,9 +5,9 @@ INSTALL_TARGET_PROCESSES = SpringBoard
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = NotificationPlatterGlass
-NotificationPlatterGlass_FILES = Tweak.xm
+NotificationPlatterGlass_FILES = Tweak.xm NPGGlassPlatterView.m
 NotificationPlatterGlass_CFLAGS = -fobjc-arc -Wall -Wextra -Werror
-NotificationPlatterGlass_FRAMEWORKS = UIKit QuartzCore
+NotificationPlatterGlass_FRAMEWORKS = UIKit QuartzCore Accelerate
 NotificationPlatterGlass_LIBRARIES = substrate
 
 include $(THEOS_MAKE_PATH)/tweak.mk

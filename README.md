@@ -1,15 +1,15 @@
-# NotificationPlatterGlass
+# NotificationPlatterGlass 0.1.4
 
-A narrowly scoped iOS 17 notification-card material experiment for SpringBoard.
+SpringBoard notification-card experiment for iOS 17.2.1, based on the supplied runtime hierarchy and the independently extracted `GlassPlatterView` from 27TabBar 0.2.50.
 
-Target selection uses all three runtime conditions:
+## Implemented material
 
-1. the object is exactly `MTMaterialView`;
-2. its ancestors include `PLPlatterView` and `NCNotificationListCell`;
-3. the material layer description contains the `NCNotification…platters` group markers observed in the supplied iOS 17.2.1 hierarchy screenshots.
+`NPGGlassPlatterView` ports the standalone platter's complete material layers and algorithms: `systemChromeMaterialLight` live blur, the original light/dark tint values, antialiased rasterized rim shade, `plusL` rim glow, and the vDSP raster shadow. It does not substitute a plain blur view for the glass renderer.
 
-Only the matched material is hidden and a non-interactive `UIVisualEffectView` sibling is inserted above it. Notification content remains in its existing view hierarchy. Full-screen `MTMaterialView` instances fail the ancestor tests and are untouched. No notification data, icons, actions, alert/banner transition code, or `NCBadgedIconView` methods are hooked.
+The target gate requires all of: `MTMaterialView`, the `MTMaterialLayer` description with the `NCNotification…platters` marker, and the `NCNotificationListCell` → `NCNotificationShortLookView` → `PLPlatterView` ancestor chain. Only that card's system material view is hidden and replaced; the notification's other content subviews remain system-owned and visible. The glass component adopts the material frame and the card's reported corner radius. No notification icons, payload, actions, banner animation, or global `MTMaterialView` instances are hooked.
 
-This is an experimental one-shot attempt, not a proven-safe replacement. It restores only the live `systemChromeMaterialLight` blur while keeping the surface fill transparent and retaining the subtle rim; no white/black tint is added. Device verification is required to validate layer-group matching and that notifications, banners, stack expansion, and dismiss gestures remain intact.
+## Limits
 
-Build is manually dispatched only. Initial target: iPhone 16,2 / iOS 17.2.1. CI does not install the package or restart SpringBoard.
+This is an experimental static port. The glass surface algorithms and material values are carried over, but the notification card is rounded-rectangle geometry rather than the standalone bottom bar's capsule, and is clipped by SpringBoard's existing card hierarchy. The exact live layer group is checked through the runtime layer description observed in the supplied iOS 17.2.1 inspector. None of these checks establish safe device behavior. Test on-device only after preserving a way to disable/remove the tweak; verify banners, lock-screen cards, stacking, expansion, dismissal, and SpringBoard stability.
+
+CI is manual and builds rootless arm64 plus RootHide arm64e. CI does not install or restart SpringBoard.
