@@ -7,8 +7,8 @@
   <key>CFBundleIdentifier</key><string>com.ning.notificationplatterglass.preferences</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundlePackageType</key><string>BNDL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.16</string>
-  <key>CFBundleVersion</key><string>0.1.16</string>
+  <key>CFBundleShortVersionString</key><string>0.1.17</string>
+  <key>CFBundleVersion</key><string>0.1.17</string>
   <key>NSPrincipalClass</key><string>NPGRootListController</string>
 </dict>
 </plist>

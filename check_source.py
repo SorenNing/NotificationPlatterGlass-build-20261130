@@ -26,6 +26,10 @@ assert 'glassOpacity' not in npg
 assert 'GlassOpacityPercent' not in (root / 'Prefs/Root.plist').read_text()
 assert 'return (index >= 0 && index <= 20) ? index : 9' in npg
 assert 'NPGCreateFixedRegularImage' in npg and 'NPGFixedRegularImage' in npg
+assert 'NPGFixedEdgeImage' in npg and 'NPGFixedShadowImage' in npg
+assert 'contentsCenter=CGRectMake(23.0/192.0' in npg
+assert 'npg_makeEdgeImage:frame.size' not in npg
+assert 'npg_shadowImage:size' not in npg
 assert 'BOOL fixed = nextStyle == 20' in npg
 assert '_dynamicBlurView.hidden = fixed' in npg
 assert '_fixedMaterialView.hidden = !fixed' in npg
@@ -44,7 +48,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.16' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.17' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())

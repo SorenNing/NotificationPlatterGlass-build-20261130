@@ -150,6 +150,32 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     return distance < 0 ? 1-area : area;
 }
 
+static CGImageRef NPGFixedEdgeImage(BOOL dark, BOOL glow) {
+    static CGImageRef images[4] = { NULL, NULL, NULL, NULL };
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CGFloat scale = MAX(UIScreen.mainScreen.scale, 1.0);
+        CGSize size = CGSizeMake(192, 128);
+        CGRect body = CGRectMake(1, 1, 190, 126);
+        images[0] = [NPGGlassPlatterView npg_makeEdgeImage:size body:body radius:22 scale:scale dark:NO antialias:YES glow:NO];
+        images[1] = [NPGGlassPlatterView npg_makeEdgeImage:size body:body radius:22 scale:scale dark:NO antialias:YES glow:YES];
+        images[2] = [NPGGlassPlatterView npg_makeEdgeImage:size body:body radius:22 scale:scale dark:YES antialias:YES glow:NO];
+        images[3] = [NPGGlassPlatterView npg_makeEdgeImage:size body:body radius:22 scale:scale dark:YES antialias:YES glow:YES];
+    });
+    return images[(dark ? 2 : 0) + (glow ? 1 : 0)];
+}
+
+static CGImageRef NPGFixedShadowImage(void) {
+    static CGImageRef image;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CGFloat scale = MAX(UIScreen.mainScreen.scale, 1.0);
+        image = [NPGGlassPlatterView npg_shadowImage:CGSizeMake(158, 94) radius:22 margin:17
+                                               sigma:kShadowSigma offset:kShadowOffset opacity:kShadowOpacity scale:scale];
+    });
+    return image;
+}
+
 @implementation NPGGlassPlatterView
 
 + (NSArray<NSNumber *> *)darkGlow { return @[@53,@38,@25,@10,@8,@7,@6,@5,@4,@4,@3,@3,@2,@2,@2,@1,@1]; }
@@ -344,26 +370,30 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
 
 - (void)npg_updateEdges {
     CGFloat scale=self.traitCollection.displayScale>0?self.traitCollection.displayScale:UIScreen.mainScreen.scale;
-    CGFloat cornerRadius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(self.bounds.size.width,self.bounds.size.height)/2.0;
     CGRect chrome=[self npg_chromeRect], raw=CGRectInset(chrome,-kRimMargin,-kRimMargin), frame=raw;
     if(self.window){ CGRect iw=[self convertRect:raw toView:self.window]; CGFloat minx=floor(iw.origin.x*scale)/scale,miny=floor(iw.origin.y*scale)/scale,maxx=ceil(CGRectGetMaxX(iw)*scale)/scale,maxy=ceil(CGRectGetMaxY(iw)*scale)/scale; frame=CGRectMake(raw.origin.x+minx-iw.origin.x,raw.origin.y+miny-iw.origin.y,maxx-minx,maxy-miny); }
     self.edgeShadeLayer.frame=frame; self.edgeGlowLayer.frame=frame;
     BOOL dark=self.traitCollection.userInterfaceStyle==UIUserInterfaceStyleDark;
-    NSArray *key=@[@(chrome.size.width),@(chrome.size.height),@(frame.size.width),@(frame.size.height),@(frame.origin.x),@(frame.origin.y),@(scale),@(dark),@(cornerRadius)];
-    if([key isEqual:self.edgeKey])return; self.edgeKey=key;
-    CGRect body=CGRectOffset(CGRectInset(chrome,kBodyInset,kBodyInset),-frame.origin.x,-frame.origin.y);
-    CGImageRef shade=[NPGGlassPlatterView npg_makeEdgeImage:frame.size body:body radius:cornerRadius scale:scale dark:dark antialias:YES glow:NO];
-    CGImageRef glow=[NPGGlassPlatterView npg_makeEdgeImage:frame.size body:body radius:cornerRadius scale:scale dark:dark antialias:YES glow:YES];
-    self.edgeShadeLayer.contentsScale=scale; self.edgeGlowLayer.contentsScale=scale; self.edgeShadeLayer.contents=(__bridge id)shade; self.edgeGlowLayer.contents=(__bridge id)glow;
-    if(shade)CGImageRelease(shade); if(glow)CGImageRelease(glow);
+    NSArray *key=@[@(scale),@(dark)];
+    if ([key isEqual:self.edgeKey]) return;
+    self.edgeKey=key;
+    self.edgeShadeLayer.contentsScale=scale; self.edgeGlowLayer.contentsScale=scale;
+    self.edgeShadeLayer.contentsGravity=kCAGravityResize; self.edgeGlowLayer.contentsGravity=kCAGravityResize;
+    self.edgeShadeLayer.contentsCenter=CGRectMake(23.0/192.0,23.0/128.0,146.0/192.0,82.0/128.0);
+    self.edgeGlowLayer.contentsCenter=self.edgeShadeLayer.contentsCenter;
+    self.edgeShadeLayer.contents=(__bridge id)NPGFixedEdgeImage(dark,NO);
+    self.edgeGlowLayer.contents=(__bridge id)NPGFixedEdgeImage(dark,YES);
 }
 
 - (void)npg_updateShadow {
-    CGSize size=self.bounds.size; CGFloat cornerRadius=self.glassCornerRadius>0?self.glassCornerRadius:size.height/2.0; if(CGSizeEqualToSize(size,self.shadowSize)&&fabs(cornerRadius-self.shadowCornerRadius)<0.001)return; self.shadowSize=size; self.shadowCornerRadius=cornerRadius;
-    CGFloat margin=ceil(kShadowSigma*3+kShadowOffset); self.shadowLayer.frame=CGRectInset(self.bounds,-margin,-margin); self.shadowLayer.contentsScale=2;
-    CGImageRef image=[NPGGlassPlatterView npg_shadowImage:size radius:cornerRadius margin:margin sigma:kShadowSigma offset:kShadowOffset opacity:kShadowOpacity scale:2];
-    self.shadowLayer.contents=(__bridge id)image;
-    if(image)CGImageRelease(image);
+    CGSize size=self.bounds.size; CGFloat cornerRadius=self.glassCornerRadius>0?self.glassCornerRadius:size.height/2.0;
+    if(CGSizeEqualToSize(size,self.shadowSize)&&fabs(cornerRadius-self.shadowCornerRadius)<0.001)return;
+    self.shadowSize=size; self.shadowCornerRadius=cornerRadius;
+    CGFloat margin=17.0; self.shadowLayer.frame=CGRectInset(self.bounds,-margin,-margin);
+    CGFloat scale=self.traitCollection.displayScale>0?self.traitCollection.displayScale:UIScreen.mainScreen.scale;
+    self.shadowLayer.contentsScale=scale; self.shadowLayer.contentsGravity=kCAGravityResize;
+    self.shadowLayer.contentsCenter=CGRectMake(25.0/192.0,25.0/128.0,142.0/192.0,78.0/128.0);
+    self.shadowLayer.contents=(__bridge id)NPGFixedShadowImage();
 }
 
 + (CGImageRef)npg_shadowImage:(CGSize)bar radius:(CGFloat)cornerRadius margin:(CGFloat)margin sigma:(CGFloat)sigma offset:(CGFloat)offset opacity:(CGFloat)opacity scale:(CGFloat)scale {

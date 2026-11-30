@@ -1,4 +1,4 @@
-# NotificationPlatterGlass 0.1.16
+# NotificationPlatterGlass 0.1.17
 
 SpringBoard notification-card experiment for iOS 17.2.1, based on the independently extracted `GlassPlatterView` from 27TabBar 0.2.50.
 
@@ -10,7 +10,7 @@ The PreferenceLoader entry **通知卡片玻璃** uses standard iOS Settings row
 - **模糊强度** — native slider, 0–100%; default 100%. For UIKit presets it controls the selected preset blur progress. For Regular（固定） it adjusts the strength of the static texture pattern; it does not perform a blur.
 - **模糊透明度** — native slider, 0–100%; default 100%. Controls only the plugin-owned material layer alpha; it does not affect the rim or shadow.
 
-The notification's native material remains hidden while the tweak is active. Preferences apply to visible plugin layers immediately. The custom overlay retains its rim shade, `plusL` glow, raster shadow and rounded-corner adaptation.
+The notification's native material remains hidden while the tweak is active. Preferences apply to visible plugin layers immediately. The rim shade, `plusL` glow and shadow now use cached, fixed nine-slice textures: no per-layout pixel rasterization, only stretch with the card. This keeps the drawn edge appearance fixed while the card moves; it may slightly alter corner detail on unusual card sizes. The center fill remains separate from these edge textures.
 
 ## Validation limits
 
