@@ -8,7 +8,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = NotificationPlatterGlass
 NotificationPlatterGlass_FILES = Tweak.xm NPGGlassPlatterView.m
 NotificationPlatterGlass_CFLAGS = -fobjc-arc -Wall -Wextra -Werror
-NotificationPlatterGlass_FRAMEWORKS = UIKit QuartzCore Accelerate CoreFoundation
+NotificationPlatterGlass_FRAMEWORKS = UIKit QuartzCore CoreFoundation
 NotificationPlatterGlass_LIBRARIES = substrate
 
 BUNDLE_NAME = NotificationPlatterGlassPrefs

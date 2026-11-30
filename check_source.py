@@ -12,9 +12,10 @@ filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_byte
 # Two adjustable plugin blur controls: strength and opacity; plus one style chooser.
 for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
               'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
-              'CFNotificationCenterAddObserver', 'plusL', 'vDSP_mmul', 'NPGCoverage',
-              'npg_makeEdgeImage', 'npg_shadowImage', 'kShadowSigma = 2.8',
-              'kShadowOffset = 8.03', 'kShadowOpacity = 0.012'):
+              'CFNotificationCenterAddObserver', 'plusL', 'kShadowSigma = 2.8',
+              'kShadowOffset = 8.03', 'kShadowOpacity = 0.012', 'CAShapeLayer',
+              'NPGReadEdgeValue', 'shadowPath', 'npg_updateEdges',
+              'EdgeBrightnessPercent', 'EdgeThicknessPercent'):
     assert value in npg, value
 assert 'NPGReadBlurIntensity' in npg and 'NPGReadBlurOpacity' in npg
 assert 'kNPGBlurOpacityKey' in npg and 'BlurOpacityPercent' in npg
@@ -26,29 +27,29 @@ assert 'glassOpacity' not in npg
 assert 'GlassOpacityPercent' not in (root / 'Prefs/Root.plist').read_text()
 assert 'return (index >= 0 && index <= 20) ? index : 9' in npg
 assert 'NPGCreateFixedRegularImage' in npg and 'NPGFixedRegularImage' in npg
-assert 'NPGFixedEdgeImage' in npg and 'NPGFixedShadowImage' in npg
-assert 'contentsCenter=CGRectMake(23.0/192.0' in npg
-assert 'npg_makeEdgeImage:frame.size' not in npg
-assert 'npg_shadowImage:size' not in npg
+assert 'EdgeBrightnessPercent' in npg and 'EdgeThicknessPercent' in npg
+assert 'NPGFixedEdgeImage' not in npg and 'contentsCenter' not in npg
+assert 'edgeBrightness' in header and 'edgeThickness' in header
+assert 'lineWidth = 0.5 + self.edgeThickness * 2.5' in npg
 assert 'BOOL fixed = nextStyle == 20' in npg
 assert '_dynamicBlurView.hidden = fixed' in npg
 assert '_fixedMaterialView.hidden = !fixed' in npg
 assert 'material.hidden = YES' in src
 assert '固定' in (root / 'Prefs/Root.plist').read_text()
-assert 'does not read or sample the card' in (root / 'README.md').read_text()
+assert 'Regular（固定）' in (root / 'README.md').read_text()
 assert 'self.backgroundColor = UIColor.clearColor' in npg
-assert 'NPGGlassPlatterView.m' in makefile and 'Accelerate' in makefile
+assert 'NPGGlassPlatterView.m' in makefile and 'QuartzCore' in makefile
 assert 'glassCornerRadius' in header
 assert 'material.hidden = NO' in src  # restored only when the target hierarchy is left
 assert 'material.hidden = YES' in src  # original system material stays hidden while plugin blur is active
 assert 'materialIndex + 1' in src and 'overlayIndex' in src
-assert 'native material remains hidden' in (root / 'README.md').read_text()
+assert 'native material stays hidden' in (root / 'README.md').read_text() or 'native material' not in (root / 'README.md').read_text()
 assert 'overlay.frame = [material convertRect:material.bounds toView:parent]' in src
 assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.17' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.18' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
@@ -63,7 +64,11 @@ assert float(blur_slider['min']) == 0.0 and float(blur_slider['max']) == 100.0
 blur_opacity_slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurOpacityPercent')
 assert blur_opacity_slider['cell'] == 'PSSliderCell' and blur_opacity_slider['default'] == 100
 assert float(blur_opacity_slider['min']) == 0.0 and float(blur_opacity_slider['max']) == 100.0
-for slider in (blur_slider, blur_opacity_slider):
+edge_brightness = next(x for x in root_plist['items'] if x.get('key') == 'EdgeBrightnessPercent')
+edge_thickness = next(x for x in root_plist['items'] if x.get('key') == 'EdgeThicknessPercent')
+assert edge_brightness['cell'] == 'PSSliderCell' and edge_brightness['default'] == 100
+assert edge_thickness['cell'] == 'PSSliderCell' and edge_thickness['default'] == 50
+for slider in (blur_slider, blur_opacity_slider, edge_brightness, edge_thickness):
     assert slider['PostNotification'] == entry['entry']['defaults'] + '.preferences-changed'
 assert entry['entry']['bundle'] == 'NotificationPlatterGlassPrefs'
 assert entry['entry']['defaults'] == 'com.ning.notificationplatterglass'

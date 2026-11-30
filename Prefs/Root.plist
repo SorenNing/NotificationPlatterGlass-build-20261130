@@ -46,6 +46,26 @@
       <key>min</key><string>0</string><key>max</key><string>100</string>
       <key>showValue</key><true/>
     </dict>
+    <dict>
+      <key>cell</key><string>PSSliderCell</string>
+      <key>label</key><string>边缘亮度（%）</string>
+      <key>key</key><string>EdgeBrightnessPercent</string>
+      <key>defaults</key><string>com.ning.notificationplatterglass</string>
+      <key>PostNotification</key><string>com.ning.notificationplatterglass.preferences-changed</string>
+      <key>default</key><integer>100</integer>
+      <key>min</key><string>0</string><key>max</key><string>100</string>
+      <key>showValue</key><true/>
+    </dict>
+    <dict>
+      <key>cell</key><string>PSSliderCell</string>
+      <key>label</key><string>边缘粗细（%）</string>
+      <key>key</key><string>EdgeThicknessPercent</string>
+      <key>defaults</key><string>com.ning.notificationplatterglass</string>
+      <key>PostNotification</key><string>com.ning.notificationplatterglass.preferences-changed</string>
+      <key>default</key><integer>50</integer>
+      <key>min</key><string>0</string><key>max</key><string>100</string>
+      <key>showValue</key><true/>
+    </dict>
   </array>
 </dict>
 </plist>
