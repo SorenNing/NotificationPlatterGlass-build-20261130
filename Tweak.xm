@@ -72,15 +72,14 @@ static void NPGUpdateMaterial(UIView *material) {
         [parent insertSubview:overlay atIndex:overlayIndex];
     }
 
-    // Keep the native material visible underneath; the opacity slider reveals
-    // this blurred base instead of exposing an unblurred wallpaper.
+    // Keep the plugin-owned blur as the only visible material surface.
     overlay.frame = [material convertRect:material.bounds toView:parent];
     CGFloat originalRadius = material.layer.cornerRadius;
     if (originalRadius <= 0) originalRadius = platterHost.layer.cornerRadius;
     if (originalRadius <= 0) originalRadius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
     overlay.glassCornerRadius = originalRadius;
 
-    material.hidden = NO;
+    material.hidden = YES;
     objc_setAssociatedObject(material, NPGInstallingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 

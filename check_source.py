@@ -9,34 +9,36 @@ control = (root / 'control').read_text()
 makefile = (root / 'Makefile').read_text()
 filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_bytes())
 
-# Three independent native controls: blur preset, blur strength, and glass opacity.
+# Two adjustable plugin blur controls: strength and opacity; plus one style chooser.
 for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
               'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
               'CFNotificationCenterAddObserver', 'plusL', 'vDSP_mmul', 'NPGCoverage',
               'npg_makeEdgeImage', 'npg_shadowImage', 'kShadowSigma = 2.8',
               'kShadowOffset = 8.03', 'kShadowOpacity = 0.012'):
     assert value in npg, value
-assert 'NPGReadBlurIntensity' in npg and 'NPGReadGlassOpacity' in npg
-assert 'kNPGGlassOpacityKey' in npg and 'GlassOpacityPercent' in npg
-assert '_platter.maskView = _opacityMaskView' in npg
-assert '_opacityMaskView.frame = _platter.bounds' in npg
-assert 'contentView.maskView = _opacityMaskView' not in npg
-assert 'glassOpacity' in header and 'npg_applyGlassOpacity' in npg
+assert 'NPGReadBlurIntensity' in npg and 'NPGReadBlurOpacity' in npg
+assert 'kNPGBlurOpacityKey' in npg and 'BlurOpacityPercent' in npg
+assert '_platter.maskView = _blurOpacityMaskView' in npg
+assert 'blurOpacity' in header and 'npg_applyBlurOpacity' in npg
+assert 'NPGReadGlassOpacity' not in npg and 'GlassOpacityPercent' not in npg
+assert 'glassOpacity' not in header and 'opacityMaskView' not in npg
+assert 'glassOpacity' not in npg
+assert 'GlassOpacityPercent' not in (root / 'Prefs/Root.plist').read_text()
 assert 'return (index >= 0 && index <= 19) ? index : 9' in npg
 assert 'self.backgroundColor = UIColor.clearColor' in npg
 assert 'NPGGlassPlatterView.m' in makefile and 'Accelerate' in makefile
 assert 'glassCornerRadius' in header
-assert 'material.hidden = NO' in src
-assert 'materialIndex + 1' in src
-assert 'overlayIndex' in src
-assert 'material.hidden = YES' not in src
-assert 'system material remains visible as the base blur' in (root / 'README.md').read_text()
+assert 'material.hidden = NO' in src  # restored only when the target hierarchy is left
+assert 'material.hidden = YES' in src  # original system material stays hidden while plugin blur is active
+assert 'materialIndex + 1' in src and 'overlayIndex' in src
+assert 'native material remains hidden' in (root / 'README.md').read_text()
 assert 'overlay.frame = [material convertRect:material.bounds toView:parent]' in src
 assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.11' in control
+assert 'Version: 0.1.15' in control and 'Architecture: iphoneos-arm' in control
+
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
 entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())
@@ -47,10 +49,10 @@ assert blur['validValues'] == list(range(20))
 blur_slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurIntensityPercent')
 assert blur_slider['cell'] == 'PSSliderCell' and blur_slider['default'] == 100
 assert float(blur_slider['min']) == 0.0 and float(blur_slider['max']) == 100.0
-opacity_slider = next(x for x in root_plist['items'] if x.get('key') == 'GlassOpacityPercent')
-assert opacity_slider['cell'] == 'PSSliderCell' and opacity_slider['default'] == 100
-assert float(opacity_slider['min']) == 0.0 and float(opacity_slider['max']) == 100.0
-for slider in (blur_slider, opacity_slider):
+blur_opacity_slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurOpacityPercent')
+assert blur_opacity_slider['cell'] == 'PSSliderCell' and blur_opacity_slider['default'] == 100
+assert float(blur_opacity_slider['min']) == 0.0 and float(blur_opacity_slider['max']) == 100.0
+for slider in (blur_slider, blur_opacity_slider):
     assert slider['PostNotification'] == entry['entry']['defaults'] + '.preferences-changed'
 assert entry['entry']['bundle'] == 'NotificationPlatterGlassPrefs'
 assert entry['entry']['defaults'] == 'com.ning.notificationplatterglass'
