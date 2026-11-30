@@ -1,10 +1,12 @@
 #import "NPGGlassPlatterView.h"
 #import <Accelerate/Accelerate.h>
+#import <CoreFoundation/CoreFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
 #import <stdlib.h>
 
 @interface NPGGlassPlatterView ()
+@property(nonatomic,strong) UIVisualEffectView *platter;
 @property(nonatomic,strong) CALayer *shadowLayer;
 @property(nonatomic,strong) CALayer *edgeShadeLayer;
 @property(nonatomic,strong) CALayer *edgeGlowLayer;
@@ -12,6 +14,7 @@
 @property(nonatomic) CGSize shadowSize;
 @property(nonatomic) CGFloat shadowCornerRadius;
 - (void)npg_setup;
+- (void)npg_updateBlurStyle;
 - (void)npg_updateEdgeAppearance;
 - (void)npg_updateEdges;
 - (void)npg_updateShadow;
@@ -28,8 +31,43 @@ static const CGFloat kShadowSigma = 2.8;
 static const CGFloat kShadowOffset = 8.03;
 static const CGFloat kShadowOpacity = 0.012;
 static const CGFloat kRimMargin = 1.0;
+static CFStringRef const kNPGPreferencesDomain = CFSTR("com.ning.notificationplatterglass");
+static CFStringRef const kNPGBlurStyleKey = CFSTR("BlurStyleIndex");
+static CFStringRef const kNPGPreferencesChanged = CFSTR("com.ning.notificationplatterglass.preferences-changed");
+
+static UIBlurEffectStyle NPGBlurStyleForIndex(NSInteger index) {
+    static const UIBlurEffectStyle styles[] = {
+        UIBlurEffectStyleSystemUltraThinMaterial, UIBlurEffectStyleSystemThinMaterial,
+        UIBlurEffectStyleSystemMaterial, UIBlurEffectStyleSystemThickMaterial,
+        UIBlurEffectStyleSystemChromeMaterial,
+        UIBlurEffectStyleSystemUltraThinMaterialLight, UIBlurEffectStyleSystemThinMaterialLight,
+        UIBlurEffectStyleSystemMaterialLight, UIBlurEffectStyleSystemThickMaterialLight,
+        UIBlurEffectStyleSystemChromeMaterialLight,
+        UIBlurEffectStyleSystemUltraThinMaterialDark, UIBlurEffectStyleSystemThinMaterialDark,
+        UIBlurEffectStyleSystemMaterialDark, UIBlurEffectStyleSystemThickMaterialDark,
+        UIBlurEffectStyleSystemChromeMaterialDark,
+        UIBlurEffectStyleExtraLight, UIBlurEffectStyleLight, UIBlurEffectStyleDark,
+        UIBlurEffectStyleRegular, UIBlurEffectStyleProminent
+    };
+    return (index >= 0 && index < (NSInteger)(sizeof(styles) / sizeof(styles[0]))) ? styles[index] : styles[9];
+}
+
+static NSInteger NPGReadBlurStyle(void) {
+    CFPropertyListRef value = CFPreferencesCopyAppValue(kNPGBlurStyleKey, kNPGPreferencesDomain);
+    NSInteger index = 9;
+    if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberNSIntegerType, &index);
+    if (value) CFRelease(value);
+    return (index >= 0 && index <= 19) ? index : 9;
+}
 
 static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny);
+
+static void NPGPreferencesDidChange(CFNotificationCenterRef center, void *observer, CFStringRef name,
+                                    const void *object, CFDictionaryRef userInfo) {
+    (void)center; (void)name; (void)object; (void)userInfo;
+    __weak NPGGlassPlatterView *view = (__bridge NPGGlassPlatterView *)observer;
+    dispatch_async(dispatch_get_main_queue(), ^{ [view npg_updateBlurStyle]; });
+}
 
 static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     CGFloat major = MAX(fabs(nx), fabs(ny)), minor = MIN(fabs(nx), fabs(ny));
@@ -54,6 +92,12 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     self.backgroundColor = UIColor.clearColor;
     self.opaque = NO;
     self.userInteractionEnabled = NO;
+    self.blurStyleIndex = NPGReadBlurStyle();
+    _platter = [[UIVisualEffectView alloc] initWithEffect:
+        [UIBlurEffect effectWithStyle:NPGBlurStyleForIndex(self.blurStyleIndex)]];
+    _platter.userInteractionEnabled = NO;
+    _platter.clipsToBounds = YES;
+    [self addSubview:_platter];
     _shadowLayer = [CALayer layer];
     _shadowLayer.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
     [self.layer addSublayer:_shadowLayer];
@@ -64,6 +108,8 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [_edgeGlowLayer setCompositingFilter:@"plusL"];
     [self.layer addSublayer:_edgeShadeLayer];
     [self.layer addSublayer:_edgeGlowLayer];
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), (__bridge const void *)self,
+        NPGPreferencesDidChange, kNPGPreferencesChanged, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
     [self npg_updateEdgeAppearance];
 }
 
@@ -81,6 +127,12 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [super layoutSubviews];
     if (CGRectGetHeight(self.bounds) <= 2 || CGRectGetWidth(self.bounds) <= 2) return;
     [CATransaction begin]; [CATransaction setDisableActions:YES];
+    [self.layer insertSublayer:_shadowLayer above:_platter.layer];
+    CGRect body = CGRectInset([self npg_chromeRect], kBodyInset, kBodyInset);
+    _platter.frame = body;
+    CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(CGRectGetWidth(body), CGRectGetHeight(body)) / 2.0;
+    _platter.layer.cornerRadius = radius;
+    _platter.layer.cornerCurve = kCACornerCurveContinuous;
     [self npg_updateEdges];
     [self npg_updateShadow];
     [CATransaction commit];
@@ -92,9 +144,21 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
         [self npg_updateEdgeAppearance];
 }
 
+- (void)npg_updateBlurStyle {
+    NSInteger next = NPGReadBlurStyle();
+    if (next == self.blurStyleIndex) return;
+    self.blurStyleIndex = next;
+    self.platter.effect = [UIBlurEffect effectWithStyle:NPGBlurStyleForIndex(next)];
+}
+
 - (void)npg_updateEdgeAppearance {
     self.edgeKey = nil;
     [self setNeedsLayout];
+}
+
+- (void)dealloc {
+    CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), (__bridge const void *)self,
+                                       kNPGPreferencesChanged, NULL);
 }
 
 + (CGImageRef)npg_makeEdgeImage:(CGSize)size body:(CGRect)body radius:(CGFloat)cornerRadius scale:(CGFloat)scale dark:(BOOL)dark antialias:(BOOL)aa glow:(BOOL)wantGlow {

@@ -9,15 +9,16 @@ control = (root / 'control').read_text()
 makefile = (root / 'Makefile').read_text()
 filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_bytes())
 
-# NotificationPlatterGlass visual features: transparent center, rim shade/glow, and shadow; no system blur/material view.
-for value in ('plusL', 'vDSP_mmul', 'NPGCoverage', 'npg_makeEdgeImage', 'npg_shadowImage',
-              'kBodyInset = 2.0/3.0', 'kChromeInset = 1.0/3.0',
-              'kChromeOutset = 1.0/6.0', 'kShadowSigma = 2.8',
+# NotificationPlatterGlass keeps system effects selectable; default is light Chrome (index 9).
+for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
+              'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
+              'CFNotificationCenterAddObserver', 'plusL', 'vDSP_mmul', 'NPGCoverage',
+              'npg_makeEdgeImage', 'npg_shadowImage', 'kShadowSigma = 2.8',
               'kShadowOffset = 8.03', 'kShadowOpacity = 0.012'):
     assert value in npg, value
-for forbidden in ('UIVisualEffectView', 'UIBlurEffect', 'systemChromeMaterial', 'npgPlatterColor',
-                  'backgroundColor = color.CGColor', 'npg_applyAppearanceAnimated', 'dark ? 0.76 : 0.22'):
+for forbidden in ('npgPlatterColor', 'backgroundColor = color.CGColor', 'dark ? 0.76 : 0.22'):
     assert forbidden not in npg, forbidden
+assert 'return (index >= 0 && index <= 19) ? index : 9' in npg
 assert 'self.backgroundColor = UIColor.clearColor' in npg
 assert 'NPGGlassPlatterView.m' in makefile and 'Accelerate' in makefile
 assert 'glassCornerRadius' in header
@@ -27,6 +28,20 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.6' in control
+assert 'Version: 0.1.7' in control
+assert 'preferenceloader' in control
+root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
+entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())
+blur = next(x for x in root_plist['items'] if x.get('key') == 'BlurStyleIndex')
+assert blur['default'] == 9 and len(blur['validValues']) == 20 and len(blur['validTitles']) == 20
+assert blur['validValues'] == list(range(20))
+assert entry['entry']['bundle'] == 'NotificationPlatterGlassPrefs'
+assert entry['entry']['defaults'] == 'com.ning.notificationplatterglass'
+assert entry['entry']['detail'] == 'NPGRootListController' and entry['entry']['isController'] is True
+layout_entry = plistlib.loads((root / 'layout/Library/PreferenceLoader/Preferences/NotificationPlatterGlass.plist').read_bytes())
+assert layout_entry == entry
+info = plistlib.loads((root / 'Prefs/Info.plist').read_bytes())
+assert info['CFBundleExecutable'] == 'NotificationPlatterGlassPrefs'
+assert 'ARCHS ?= arm64e' in makefile and 'roothide' in (root / '.github/workflows/build.yml').read_text()
 assert 'Author: Ning' in control and 'Maintainer: Ning' in control
-print('full GlassPlatter port checks passed')
+print('blur selector, RootHide package, and source checks passed')
