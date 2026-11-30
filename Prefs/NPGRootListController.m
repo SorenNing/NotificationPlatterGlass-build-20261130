@@ -1,17 +1,15 @@
 #import "PreferencesHeaders.h"
 #import <CoreFoundation/CoreFoundation.h>
 @interface NPGRootListController : PSListController
-@property(nonatomic,retain) NSArray *npg_cachedSpecifiers;
 @end
 
 static CFStringRef const kNPGDomain = CFSTR("com.ning.notificationplatterglass");
 static CFStringRef const kNPGNotify = CFSTR("com.ning.notificationplatterglass.preferences-changed");
 
 @implementation NPGRootListController
-- (NSArray *)specifiers {
-    if (!self.npg_cachedSpecifiers)
-        self.npg_cachedSpecifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
-    return self.npg_cachedSpecifiers;
+- (NSMutableArray *)specifiers {
+    if (!_specifiers) _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+    return _specifiers;
 }
 - (id)readPreferenceValue:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];

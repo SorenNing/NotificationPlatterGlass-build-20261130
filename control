@@ -1,8 +1,8 @@
 Package: com.ning.notificationplatterglass
 Name: 通知卡片玻璃
-Version: 0.1.7
+Version: 0.1.8
 Architecture: iphoneos-arm
-Description: 为通知卡片选择系统模糊样式，默认浅色 Chrome。
+Description: 原生选择通知卡片模糊样式并调节强度。
 Maintainer: Ning
 Author: Ning
 Section: Tweaks

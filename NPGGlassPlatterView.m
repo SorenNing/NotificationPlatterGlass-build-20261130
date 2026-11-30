@@ -7,6 +7,7 @@
 
 @interface NPGGlassPlatterView ()
 @property(nonatomic,strong) UIVisualEffectView *platter;
+@property(nonatomic,strong) UIViewPropertyAnimator *blurAnimator;
 @property(nonatomic,strong) CALayer *shadowLayer;
 @property(nonatomic,strong) CALayer *edgeShadeLayer;
 @property(nonatomic,strong) CALayer *edgeGlowLayer;
@@ -33,6 +34,7 @@ static const CGFloat kShadowOpacity = 0.012;
 static const CGFloat kRimMargin = 1.0;
 static CFStringRef const kNPGPreferencesDomain = CFSTR("com.ning.notificationplatterglass");
 static CFStringRef const kNPGBlurStyleKey = CFSTR("BlurStyleIndex");
+static CFStringRef const kNPGBlurIntensityKey = CFSTR("BlurIntensity");
 static CFStringRef const kNPGPreferencesChanged = CFSTR("com.ning.notificationplatterglass.preferences-changed");
 
 static UIBlurEffectStyle NPGBlurStyleForIndex(NSInteger index) {
@@ -58,6 +60,14 @@ static NSInteger NPGReadBlurStyle(void) {
     if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberNSIntegerType, &index);
     if (value) CFRelease(value);
     return (index >= 0 && index <= 19) ? index : 9;
+}
+
+static CGFloat NPGReadBlurIntensity(void) {
+    CFPropertyListRef value = CFPreferencesCopyAppValue(kNPGBlurIntensityKey, kNPGPreferencesDomain);
+    CGFloat intensity = 1.0;
+    if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberCGFloatType, &intensity);
+    if (value) CFRelease(value);
+    return fmin(fmax(intensity, 0.0), 1.0);
 }
 
 static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny);
@@ -93,8 +103,8 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     self.opaque = NO;
     self.userInteractionEnabled = NO;
     self.blurStyleIndex = NPGReadBlurStyle();
-    _platter = [[UIVisualEffectView alloc] initWithEffect:
-        [UIBlurEffect effectWithStyle:NPGBlurStyleForIndex(self.blurStyleIndex)]];
+    self.blurIntensity = NPGReadBlurIntensity();
+    _platter = [[UIVisualEffectView alloc] initWithEffect:nil];
     _platter.userInteractionEnabled = NO;
     _platter.clipsToBounds = YES;
     [self addSubview:_platter];
@@ -110,6 +120,7 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [self.layer addSublayer:_edgeGlowLayer];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), (__bridge const void *)self,
         NPGPreferencesDidChange, kNPGPreferencesChanged, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    [self npg_updateBlurStyle];
     [self npg_updateEdgeAppearance];
 }
 
@@ -145,10 +156,27 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
 }
 
 - (void)npg_updateBlurStyle {
-    NSInteger next = NPGReadBlurStyle();
-    if (next == self.blurStyleIndex) return;
-    self.blurStyleIndex = next;
-    self.platter.effect = [UIBlurEffect effectWithStyle:NPGBlurStyleForIndex(next)];
+    NSInteger nextStyle = NPGReadBlurStyle();
+    CGFloat nextIntensity = NPGReadBlurIntensity();
+    BOOL changedStyle = nextStyle != self.blurStyleIndex;
+    self.blurStyleIndex = nextStyle;
+    self.blurIntensity = nextIntensity;
+    if (changedStyle || self.blurAnimator == nil) {
+        [self.blurAnimator stopAnimation:YES];
+        UIBlurEffect *effect = [UIBlurEffect effectWithStyle:NPGBlurStyleForIndex(nextStyle)];
+        __weak NPGGlassPlatterView *weakSelf = self;
+        self.blurAnimator = [[UIViewPropertyAnimator alloc] initWithDuration:1.0 curve:UIViewAnimationCurveLinear animations:^{
+            weakSelf.platter.effect = effect;
+        }];
+        [self.blurAnimator startAnimation];
+        [self.blurAnimator pauseAnimation];
+    }
+    self.blurAnimator.fractionComplete = nextIntensity;
+}
+
+- (void)setBlurIntensity:(CGFloat)blurIntensity {
+    _blurIntensity = fmin(fmax(blurIntensity, 0.0), 1.0);
+    if (self.blurAnimator) self.blurAnimator.fractionComplete = _blurIntensity;
 }
 
 - (void)npg_updateEdgeAppearance {

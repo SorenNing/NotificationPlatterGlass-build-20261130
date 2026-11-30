@@ -28,13 +28,18 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.7' in control
+assert 'Version: 0.1.8' in control
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
 entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())
 blur = next(x for x in root_plist['items'] if x.get('key') == 'BlurStyleIndex')
-assert blur['default'] == 9 and len(blur['validValues']) == 20 and len(blur['validTitles']) == 20
+assert blur['cell'] == 'PSLinkListCell' and blur['default'] == 9
+assert len(blur['validValues']) == len(blur['validTitles']) == 20
 assert blur['validValues'] == list(range(20))
+slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurIntensity')
+assert slider['cell'] == 'PSSliderCell' and slider['default'] == 1.0
+assert float(slider['min']) == 0.0 and float(slider['max']) == 1.0
+assert slider['PostNotification'] == entry['entry']['defaults'] + '.preferences-changed'
 assert entry['entry']['bundle'] == 'NotificationPlatterGlassPrefs'
 assert entry['entry']['defaults'] == 'com.ning.notificationplatterglass'
 assert entry['entry']['detail'] == 'NPGRootListController' and entry['entry']['isController'] is True

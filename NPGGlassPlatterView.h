@@ -3,4 +3,5 @@
 @interface NPGGlassPlatterView : UIView
 @property(nonatomic) CGFloat glassCornerRadius;
 @property(nonatomic) NSInteger blurStyleIndex;
+@property(nonatomic) CGFloat blurIntensity;
 @end
