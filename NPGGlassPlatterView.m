@@ -11,8 +11,8 @@
 @property(nonatomic,strong) UIView *blurOpacityMaskView;
 @property(nonatomic,strong) UIViewPropertyAnimator *blurAnimator;
 @property(nonatomic,strong) CALayer *shadowLayer;
-@property(nonatomic,strong) CAShapeLayer *edgeShadeLayer;
-@property(nonatomic,strong) CAShapeLayer *edgeGlowLayer;
+@property(nonatomic,strong) CALayer *edgeShadeLayer;
+@property(nonatomic,strong) CALayer *edgeGlowLayer;
 @property(nonatomic,strong) NSArray<NSNumber *> *edgeKey;
 @property(nonatomic) CGSize shadowSize;
 @property(nonatomic) CGFloat shadowCornerRadius;
@@ -25,14 +25,17 @@
 - (void)npg_updateEdges;
 - (void)npg_updateShadow;
 - (CGRect)npg_chromeRect;
++ (CGImageRef)npg_makeEdgeImage:(CGSize)size body:(CGRect)body radius:(CGFloat)cornerRadius scale:(CGFloat)scale dark:(BOOL)dark brightness:(CGFloat)brightness thickness:(CGFloat)thickness antialias:(BOOL)aa glow:(BOOL)wantGlow;
 @end
 
+static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny);
 static const CGFloat kBodyInset = 2.0/3.0;
 static const CGFloat kChromeInset = 1.0/3.0;
 static const CGFloat kChromeOutset = 1.0/6.0;
 static const CGFloat kShadowSigma = 2.8;
 static const CGFloat kShadowOffset = 8.03;
 static const CGFloat kShadowOpacity = 0.012;
+static const CGFloat kRimMargin = 1.0;
 static CFStringRef const kNPGPreferencesDomain = CFSTR("com.ning.notificationplatterglass");
 static CFStringRef const kNPGBlurStyleKey = CFSTR("BlurStyleIndex");
 static CFStringRef const kNPGBlurIntensityKey = CFSTR("BlurIntensityPercent");
@@ -146,6 +149,15 @@ static void NPGPreferencesDidChange(CFNotificationCenterRef center, void *observ
     dispatch_async(dispatch_get_main_queue(), ^{ [view npg_updateBlurStyle]; });
 }
 
+static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
+    CGFloat major = MAX(fabs(nx), fabs(ny)), minor = MIN(fabs(nx), fabs(ny));
+    CGFloat outer = (major + minor) / 2.0, off = fabs(distance);
+    if (off >= outer) return distance < 0 ? 1 : 0;
+    if (off <= (major - minor) / 2.0 || minor < 0.0001) return MIN(MAX(0.5 - distance / major, 0), 1);
+    CGFloat tail = outer - off, area = tail * tail / (2.0 * major * minor);
+    return distance < 0 ? 1 - area : area;
+}
+
 static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
     return CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
 }
@@ -191,14 +203,10 @@ static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
     _shadowLayer = [CALayer layer];
     _shadowLayer.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
     [self.layer addSublayer:_shadowLayer];
-    _edgeShadeLayer = [CAShapeLayer layer];
-    _edgeGlowLayer = [CAShapeLayer layer];
-    NSDictionary *actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"path": [NSNull null], @"lineWidth": [NSNull null], @"strokeColor": [NSNull null], @"fillColor": [NSNull null] };
+    _edgeShadeLayer = [CALayer layer];
+    _edgeGlowLayer = [CALayer layer];
+    NSDictionary *actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
     _edgeShadeLayer.actions = actions; _edgeGlowLayer.actions = actions;
-    _edgeShadeLayer.fillColor = UIColor.clearColor.CGColor;
-    _edgeGlowLayer.fillColor = UIColor.clearColor.CGColor;
-    _edgeShadeLayer.lineCap = kCALineCapRound; _edgeGlowLayer.lineCap = kCALineCapRound;
-    _edgeShadeLayer.lineJoin = kCALineJoinRound; _edgeGlowLayer.lineJoin = kCALineJoinRound;
     [_edgeGlowLayer setCompositingFilter:@"plusL"];
     [self.layer addSublayer:_edgeShadeLayer];
     [self.layer addSublayer:_edgeGlowLayer];
@@ -316,29 +324,79 @@ static CGPathRef NPGCreateRoundedRectPath(CGRect rect, CGFloat radius) {
                                        kNPGPreferencesChanged, NULL);
 }
 
++ (CGImageRef)npg_makeEdgeImage:(CGSize)size body:(CGRect)body radius:(CGFloat)cornerRadius scale:(CGFloat)scale dark:(BOOL)dark brightness:(CGFloat)brightness thickness:(CGFloat)thickness antialias:(BOOL)aa glow:(BOOL)wantGlow {
+    CGFloat widthScale = 0.50 + thickness;
+    CGFloat lightScale = brightness;
+    int w = (int)round(size.width * scale), h = (int)round(size.height * scale);
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    if (w <= 0 || h <= 0 || !space) { if (space) CGColorSpaceRelease(space); return nil; }
+    NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)w * h * 4];
+    uint8_t *bytes = data.mutableBytes;
+    NSArray *profile = dark ? [self darkGlow] : [self lightGlow];
+    CGFloat radius = MIN(cornerRadius, MIN(body.size.width, body.size.height) / 2) * scale;
+    CGFloat cx = CGRectGetMidX(body) * scale, cy = CGRectGetMidY(body) * scale;
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        CGFloat dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+        CGFloat halfW = body.size.width * scale / 2, halfH = body.size.height * scale / 2;
+        CGFloat qx = fabs(dx) - (halfW - radius), qy = fabs(dy) - (halfH - radius);
+        CGFloat ox = MAX(qx, 0), oy = MAX(qy, 0), len = sqrt(ox * ox + oy * oy);
+        CGFloat dist = len + MIN(MAX(qx, qy), 0) - radius;
+        CGFloat nx = 0, ny = dy < 0 ? -1 : 1;
+        if (len > 0.0001) { nx = (dx < 0 ? -1 : 1) * ox / len; ny = (dy < 0 ? -1 : 1) * oy / len; }
+        else if (qx > qy) { nx = dx < 0 ? -1 : 1; ny = 0; }
+        CGFloat side = pow(nx * nx, 3), vertical = pow(ny * ny, 0.8), shade = 0, glow = 0;
+        if (aa) {
+            CGFloat inside = NPGCoverage(dist, nx, ny);
+            CGFloat near = NPGCoverage(dist - widthScale, nx, ny);
+            CGFloat far = NPGCoverage(dist - 2.0 * widthScale, nx, ny);
+            CGFloat firstBand = dark ? (0.70 * side) : (0.12 + 0.23 * side);
+            CGFloat secondBand = dark ? (0.34 * side) : (0.06 + 0.11 * side);
+            shade = (near - inside) * firstBand + (far - near) * secondBand;
+            if (inside > 0) {
+                CGFloat depth = MAX(-dist, 0), p = depth / MAX(widthScale, 0.1) - 0.5, gl = 0;
+                if (p < profile.count - 1) {
+                    if (p <= 0) gl = [profile[0] doubleValue];
+                    else { NSInteger i = (NSInteger)p; CGFloat f = p - i; gl = [profile[i] doubleValue] + ([profile[i + 1] doubleValue] - [profile[i] doubleValue]) * f; }
+                }
+                /* Preserve the original directional profile, scaled by the brightness slider. */
+                glow = gl * vertical * inside * lightScale;
+                if (ny < 0) shade += 0.016 * exp(-pow((depth - 33 * widthScale) / (18 * widthScale), 2)) * ny * ny * inside;
+                shade += 0.021 * exp(-pow(depth / (35 * widthScale), 2)) * nx * nx * inside;
+            }
+        }
+        NSUInteger off = ((NSUInteger)y * w + x) * 4;
+        if (wantGlow) {
+            uint8_t gb = (uint8_t)(MIN(MAX(glow, 0), 255));
+            bytes[off + 3] = gb;
+            bytes[off] = bytes[off + 1] = bytes[off + 2] = gb;
+        } else {
+            uint8_t sb = (uint8_t)(MIN(MAX(shade * lightScale, 0), 1) * 255);
+            bytes[off + 3] = sb;
+        }
+    }
+    CGContextRef ctx = CGBitmapContextCreate(bytes, w, h, 8, w * 4, space,
+        kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
+    CGImageRef image = ctx ? CGBitmapContextCreateImage(ctx) : nil;
+    if (ctx) CGContextRelease(ctx);
+    CGColorSpaceRelease(space);
+    return image;
+}
+
 - (void)npg_updateEdges {
-    CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(self.bounds.size.width, self.bounds.size.height) * 0.24;
+    CGFloat scale = self.traitCollection.displayScale > 0 ? self.traitCollection.displayScale : UIScreen.mainScreen.scale;
+    CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(self.bounds.size.width, self.bounds.size.height) / 2.0;
+    CGRect chrome = [self npg_chromeRect], frame = CGRectInset(chrome, -kRimMargin, -kRimMargin);
+    self.edgeShadeLayer.frame = frame; self.edgeGlowLayer.frame = frame;
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
-    NSArray *key = @[@(self.bounds.size.width), @(self.bounds.size.height), @(radius), @(self.edgeBrightness), @(self.edgeThickness), @(dark)];
-    self.edgeShadeLayer.frame = self.bounds;
-    self.edgeGlowLayer.frame = self.bounds;
+    NSArray *key = @[@(chrome.size.width), @(chrome.size.height), @(frame.size.width), @(frame.size.height), @(scale), @(dark), @(radius), @(self.edgeBrightness), @(self.edgeThickness)];
     if ([key isEqual:self.edgeKey]) return;
     self.edgeKey = key;
-
-    CGFloat lineWidth = 0.5 + self.edgeThickness * 2.5;
-    CGRect pathRect = CGRectInset(self.bounds, lineWidth * 0.5 + 0.5, lineWidth * 0.5 + 0.5);
-    CGFloat pathRadius = MAX(0.0, MIN(radius - lineWidth * 0.5 - 0.5, MIN(pathRect.size.width, pathRect.size.height) * 0.5));
-    CGPathRef path = CGPathCreateWithRoundedRect(pathRect, pathRadius, pathRadius, NULL);
-    self.edgeShadeLayer.path = path;
-    self.edgeGlowLayer.path = path;
-    CGPathRelease(path);
-
-    self.edgeShadeLayer.lineWidth = lineWidth;
-    self.edgeGlowLayer.lineWidth = MAX(0.5, lineWidth * 0.6);
-    self.edgeShadeLayer.strokeColor = (dark ? UIColor.whiteColor : UIColor.blackColor).CGColor;
-    self.edgeGlowLayer.strokeColor = UIColor.whiteColor.CGColor;
-    self.edgeShadeLayer.opacity = self.edgeBrightness * (dark ? 0.22 : 0.16);
-    self.edgeGlowLayer.opacity = self.edgeBrightness * (dark ? 0.72 : 0.60);
+    CGRect body = CGRectOffset(CGRectInset(chrome, kBodyInset, kBodyInset), -frame.origin.x, -frame.origin.y);
+    CGImageRef shade = [NPGGlassPlatterView npg_makeEdgeImage:frame.size body:body radius:radius scale:scale dark:dark brightness:self.edgeBrightness thickness:self.edgeThickness antialias:YES glow:NO];
+    CGImageRef glow = [NPGGlassPlatterView npg_makeEdgeImage:frame.size body:body radius:radius scale:scale dark:dark brightness:self.edgeBrightness thickness:self.edgeThickness antialias:YES glow:YES];
+    self.edgeShadeLayer.contentsScale = scale; self.edgeGlowLayer.contentsScale = scale;
+    self.edgeShadeLayer.contents = (__bridge id)shade; self.edgeGlowLayer.contents = (__bridge id)glow;
+    if (shade) CGImageRelease(shade); if (glow) CGImageRelease(glow);
 }
 
 - (void)npg_updateShadow {

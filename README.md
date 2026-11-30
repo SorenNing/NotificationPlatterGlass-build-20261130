@@ -1,14 +1,9 @@
-# NotificationPlatterGlass 0.1.18
+# NotificationPlatterGlass 0.1.19
 
-SpringBoard notification-card tweak for iOS 17.2.1.
+RootHide arm64e notification-card tweak for iOS 17.2.1.
 
-## Settings
-- Blur style includes 20 UIKit dynamic presets plus Regular（固定）, a generated static texture that does not sample the card background.
-- Blur strength and opacity control the plugin material.
-- Edge brightness (default 100%) and edge thickness (default 50%) are native sliders. Brightness scales rim/shadow opacity; thickness adjusts vector stroke width and shadow radius.
+- Blur presets include UIKit dynamic materials and Regular（固定）, a static generated frosted texture.
+- Edge appearance restores the original pixel-rendered rim profile and directional glow: straight left/right edges do not glow; corner transitions retain the original highlight profile. Brightness scales this profile; thickness scales its band width.
+- Edge bitmaps are keyed by geometry, pixel scale, appearance and slider values. The card's normal movement does not affect the image key; pixel-alignment remains applied to the layer frame.
 
-## Rendering
-The incorrect fixed nine-slice rim images are removed. Rim and glow use `CAShapeLayer` rounded-rectangle paths using each card's actual bounds and corner radius. The shadow uses a rounded `shadowPath`. Paths are cached by geometry, controls and light/dark appearance; normal scrolling only moves the layers, not rerasterizing custom edge bitmaps.
-
-## Validation
-RootHide arm64e only. Static checks and compilation are not device visual validation. CI does not install or restart SpringBoard.
+Static checks and arm64e syntax validation do not replace on-device visual/performance testing. CI does not install or restart SpringBoard.

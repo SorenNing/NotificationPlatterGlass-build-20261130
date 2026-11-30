@@ -13,9 +13,9 @@ filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_byte
 for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
               'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
               'CFNotificationCenterAddObserver', 'plusL', 'kShadowSigma = 2.8',
-              'kShadowOffset = 8.03', 'kShadowOpacity = 0.012', 'CAShapeLayer',
-              'NPGReadEdgeValue', 'shadowPath', 'npg_updateEdges',
-              'EdgeBrightnessPercent', 'EdgeThicknessPercent'):
+              'kShadowOffset = 8.03', 'kShadowOpacity = 0.012', 'NPGCoverage',
+              'NPGReadEdgeValue', 'npg_updateEdges', 'EdgeBrightnessPercent',
+              'EdgeThicknessPercent', 'gl * vertical * inside'):
     assert value in npg, value
 assert 'NPGReadBlurIntensity' in npg and 'NPGReadBlurOpacity' in npg
 assert 'kNPGBlurOpacityKey' in npg and 'BlurOpacityPercent' in npg
@@ -30,7 +30,11 @@ assert 'NPGCreateFixedRegularImage' in npg and 'NPGFixedRegularImage' in npg
 assert 'EdgeBrightnessPercent' in npg and 'EdgeThicknessPercent' in npg
 assert 'NPGFixedEdgeImage' not in npg and 'contentsCenter' not in npg
 assert 'edgeBrightness' in header and 'edgeThickness' in header
-assert 'lineWidth = 0.5 + self.edgeThickness * 2.5' in npg
+assert 'npg_makeEdgeImage:frame.size' in npg
+assert 'self.edgeKey = key' in npg and 'self.edgeShadeLayer.contents' in npg
+assert '0.50 + thickness' in npg
+assert 'CGFloat nx = 0, ny = dy < 0 ? -1 : 1' in npg
+assert 'NPGFixedEdgeImage' not in npg and 'CAShapeLayer' not in npg
 assert 'BOOL fixed = nextStyle == 20' in npg
 assert '_dynamicBlurView.hidden = fixed' in npg
 assert '_fixedMaterialView.hidden = !fixed' in npg
@@ -49,7 +53,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.18' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.19' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
