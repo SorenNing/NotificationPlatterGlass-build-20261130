@@ -1,4 +1,4 @@
-# NotificationPlatterGlass 0.1.15
+# NotificationPlatterGlass 0.1.16
 
 SpringBoard notification-card experiment for iOS 17.2.1, based on the independently extracted `GlassPlatterView` from 27TabBar 0.2.50.
 
@@ -6,12 +6,12 @@ SpringBoard notification-card experiment for iOS 17.2.1, based on the independen
 
 The PreferenceLoader entry **通知卡片玻璃** uses standard iOS Settings rows (no custom-drawn UI):
 
-- **模糊样式** — 20 UIKit presets; default `systemChromeMaterialLight` (index 9).
-- **模糊强度** — native slider, 0–100%; default 100%. Controls the selected preset blur progress.
-- **模糊透明度** — native slider, 0–100%; default 100%. Controls only the plugin-owned blur layer's alpha mask; it does not affect the rim or shadow.
+- **模糊样式** — 20 UIKit dynamic presets plus **Regular（固定）**, a generated static frosted texture that does not read or sample the card's background. Its neutral light/dark appearance follows system appearance, not the content behind the card.
+- **模糊强度** — native slider, 0–100%; default 100%. For UIKit presets it controls the selected preset blur progress. For Regular（固定） it adjusts the strength of the static texture pattern; it does not perform a blur.
+- **模糊透明度** — native slider, 0–100%; default 100%. Controls only the plugin-owned material layer alpha; it does not affect the rim or shadow.
 
-The notification's native material remains hidden while the tweak is active. Preferences apply to visible plugin blur layers immediately. The custom overlay retains its rim shade, `plusL` glow, raster shadow and rounded-corner adaptation.
+The notification's native material remains hidden while the tweak is active. Preferences apply to visible plugin layers immediately. The custom overlay retains its rim shade, `plusL` glow, raster shadow and rounded-corner adaptation.
 
 ## Validation limits
 
-This package targets RootHide arm64e only. Static checks and compilation are not on-device visual validation. Verify Settings shows exactly these controls, persists both sliders, and confirm blur-layer transparency on-device. CI does not install or restart SpringBoard.
+This package targets RootHide arm64e only. Static checks and compilation are not on-device visual validation. The fixed option is a static visual approximation of Regular, not Apple's live `UIBlurEffectStyleRegular`. CI does not install or restart SpringBoard.

@@ -18,13 +18,20 @@ for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChro
     assert value in npg, value
 assert 'NPGReadBlurIntensity' in npg and 'NPGReadBlurOpacity' in npg
 assert 'kNPGBlurOpacityKey' in npg and 'BlurOpacityPercent' in npg
-assert '_platter.maskView = _blurOpacityMaskView' in npg
+assert '_dynamicBlurView.maskView = _blurOpacityMaskView' in npg
 assert 'blurOpacity' in header and 'npg_applyBlurOpacity' in npg
 assert 'NPGReadGlassOpacity' not in npg and 'GlassOpacityPercent' not in npg
 assert 'glassOpacity' not in header and 'opacityMaskView' not in npg
 assert 'glassOpacity' not in npg
 assert 'GlassOpacityPercent' not in (root / 'Prefs/Root.plist').read_text()
-assert 'return (index >= 0 && index <= 19) ? index : 9' in npg
+assert 'return (index >= 0 && index <= 20) ? index : 9' in npg
+assert 'NPGCreateFixedRegularImage' in npg and 'NPGFixedRegularImage' in npg
+assert 'BOOL fixed = nextStyle == 20' in npg
+assert '_dynamicBlurView.hidden = fixed' in npg
+assert '_fixedMaterialView.hidden = !fixed' in npg
+assert 'material.hidden = YES' in src
+assert '固定' in (root / 'Prefs/Root.plist').read_text()
+assert 'does not read or sample the card' in (root / 'README.md').read_text()
 assert 'self.backgroundColor = UIColor.clearColor' in npg
 assert 'NPGGlassPlatterView.m' in makefile and 'Accelerate' in makefile
 assert 'glassCornerRadius' in header
@@ -37,15 +44,15 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.15' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.16' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
 entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())
 blur = next(x for x in root_plist['items'] if x.get('key') == 'BlurStyleIndex')
 assert blur['cell'] == 'PSLinkListCell' and blur['default'] == 9
-assert len(blur['validValues']) == len(blur['validTitles']) == 20
-assert blur['validValues'] == list(range(20))
+assert len(blur['validValues']) == len(blur['validTitles']) == 21
+assert blur['validValues'] == list(range(21))
 blur_slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurIntensityPercent')
 assert blur_slider['cell'] == 'PSSliderCell' and blur_slider['default'] == 100
 assert float(blur_slider['min']) == 0.0 and float(blur_slider['max']) == 100.0

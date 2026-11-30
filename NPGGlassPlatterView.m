@@ -6,7 +6,9 @@
 #import <stdlib.h>
 
 @interface NPGGlassPlatterView ()
-@property(nonatomic,strong) UIVisualEffectView *platter;
+@property(nonatomic,strong) UIView *platter;
+@property(nonatomic,strong) UIVisualEffectView *dynamicBlurView;
+@property(nonatomic,strong) UIImageView *fixedMaterialView;
 @property(nonatomic,strong) UIView *blurOpacityMaskView;
 @property(nonatomic,strong) UIViewPropertyAnimator *blurAnimator;
 @property(nonatomic,strong) CALayer *shadowLayer;
@@ -17,6 +19,7 @@
 @property(nonatomic) CGFloat shadowCornerRadius;
 - (void)npg_setup;
 - (void)npg_updateBlurStyle;
+- (void)npg_updateFixedMaterialAppearance;
 - (void)npg_updateEdgeAppearance;
 - (void)npg_updateEdges;
 - (void)npg_updateShadow;
@@ -61,7 +64,7 @@ static NSInteger NPGReadBlurStyle(void) {
     NSInteger index = 9;
     if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberNSIntegerType, &index);
     if (value) CFRelease(value);
-    return (index >= 0 && index <= 19) ? index : 9;
+    return (index >= 0 && index <= 20) ? index : 9;
 }
 
 static CGFloat NPGReadBlurIntensity(void) {
@@ -78,6 +81,55 @@ static CGFloat NPGReadBlurOpacity(void) {
     if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberCGFloatType, &percent);
     if (value) CFRelease(value);
     return fmin(fmax(percent, 0.0), 100.0) / 100.0;
+}
+
+static UIImage *NPGCreateFixedRegularImage(BOOL dark, CGFloat intensity) {
+    const size_t width = 256, height = 256;
+    NSMutableData *data = [NSMutableData dataWithLength:width * height * 4];
+    uint8_t *pixels = data.mutableBytes;
+    for (size_t y = 0; y < height; y++) {
+        for (size_t x = 0; x < width; x++) {
+            CGFloat u = (CGFloat)x / width, v = (CGFloat)y / height;
+            CGFloat cloud = sin((u * 3.0 + v * 2.0) * 2.0 * M_PI) * 0.45 +
+                            cos((u * 2.0 - v * 3.0) * 2.0 * M_PI) * 0.35 +
+                            sin((u + v) * 2.0 * M_PI) * 0.20;
+            uint32_t hash = (uint32_t)(x * 374761393u + y * 668265263u);
+            hash = (hash ^ (hash >> 13)) * 1274126177u;
+            CGFloat grain = ((CGFloat)(hash ^ (hash >> 16)) / 4294967295.0) - 0.5;
+            CGFloat base = dark ? 0.17 : 0.92;
+            CGFloat topLight = (1.0 - v) * (dark ? 0.012 : 0.018);
+            CGFloat variation = intensity * ((dark ? 0.025 : 0.018) * cloud + (dark ? 0.022 : 0.016) * grain);
+            CGFloat value = fmin(fmax(base + topLight + variation, 0.0), 1.0);
+            size_t offset = (y * width + x) * 4;
+            pixels[offset] = (uint8_t)lrint(value * 255.0);
+            pixels[offset + 1] = (uint8_t)lrint(fmin(value + (dark ? 0.004 : 0.006), 1.0) * 255.0);
+            pixels[offset + 2] = (uint8_t)lrint(fmin(value + (dark ? 0.012 : 0.018), 1.0) * 255.0);
+            pixels[offset + 3] = 255;
+        }
+    }
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef context = colorSpace ? CGBitmapContextCreate(pixels, width, height, 8, width * 4, colorSpace,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big) : NULL;
+    CGImageRef cgImage = context ? CGBitmapContextCreateImage(context) : NULL;
+    UIImage *image = cgImage ? [UIImage imageWithCGImage:cgImage scale:1.0 orientation:UIImageOrientationUp] : nil;
+    if (cgImage) CGImageRelease(cgImage);
+    if (context) CGContextRelease(context);
+    if (colorSpace) CGColorSpaceRelease(colorSpace);
+    return image;
+}
+
+static UIImage *NPGFixedRegularImage(BOOL dark, CGFloat intensity) {
+    static NSCache<NSString *, UIImage *> *cache;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{ cache = [NSCache new]; cache.countLimit = 32; });
+    NSInteger level = (NSInteger)lrint(fmin(fmax(intensity, 0.0), 1.0) * 20.0);
+    NSString *key = [NSString stringWithFormat:@"%@-%ld", dark ? @"dark" : @"light", (long)level];
+    UIImage *image = [cache objectForKey:key];
+    if (image == nil) {
+        image = NPGCreateFixedRegularImage(dark, (CGFloat)level / 20.0);
+        if (image) [cache setObject:image forKey:key];
+    }
+    return image;
 }
 
 static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny);
@@ -115,12 +167,22 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     self.blurStyleIndex = NPGReadBlurStyle();
     self.blurIntensity = NPGReadBlurIntensity();
     self.blurOpacity = NPGReadBlurOpacity();
-    _platter = [[UIVisualEffectView alloc] initWithEffect:nil];
+    _platter = [UIView new];
     _platter.userInteractionEnabled = NO;
     _platter.clipsToBounds = YES;
+    _dynamicBlurView = [[UIVisualEffectView alloc] initWithEffect:nil];
+    _dynamicBlurView.userInteractionEnabled = NO;
+    _dynamicBlurView.clipsToBounds = YES;
     _blurOpacityMaskView = [UIView new];
     _blurOpacityMaskView.backgroundColor = UIColor.whiteColor;
-    _platter.maskView = _blurOpacityMaskView;
+    _dynamicBlurView.maskView = _blurOpacityMaskView;
+    [_platter addSubview:_dynamicBlurView];
+    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    _fixedMaterialView = [[UIImageView alloc] initWithImage:NPGFixedRegularImage(dark, self.blurIntensity)];
+    _fixedMaterialView.userInteractionEnabled = NO;
+    _fixedMaterialView.contentMode = UIViewContentModeScaleToFill;
+    _fixedMaterialView.hidden = YES;
+    [_platter addSubview:_fixedMaterialView];
     [self addSubview:_platter];
     _shadowLayer = [CALayer layer];
     _shadowLayer.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
@@ -158,7 +220,13 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(CGRectGetWidth(body), CGRectGetHeight(body)) / 2.0;
     _platter.layer.cornerRadius = radius;
     _platter.layer.cornerCurve = kCACornerCurveContinuous;
-    _blurOpacityMaskView.frame = _platter.bounds;
+    _dynamicBlurView.frame = _platter.bounds;
+    _dynamicBlurView.layer.cornerRadius = radius;
+    _dynamicBlurView.layer.cornerCurve = kCACornerCurveContinuous;
+    _fixedMaterialView.frame = _platter.bounds;
+    _fixedMaterialView.layer.cornerRadius = radius;
+    _fixedMaterialView.layer.cornerCurve = kCACornerCurveContinuous;
+    _blurOpacityMaskView.frame = _dynamicBlurView.bounds;
     [self npg_applyBlurOpacity];
     [self npg_updateEdges];
     [self npg_updateShadow];
@@ -167,14 +235,17 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
-    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous])
+    if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous]) {
         [self npg_updateEdgeAppearance];
+        if (self.blurStyleIndex == 20) [self npg_updateFixedMaterialAppearance];
+    }
 }
 
 - (void)npg_applyBlurOpacity {
-    _blurOpacityMaskView.frame = _platter.bounds;
+    _blurOpacityMaskView.frame = _dynamicBlurView.bounds;
     _blurOpacityMaskView.alpha = self.blurOpacity;
-    _platter.maskView = _blurOpacityMaskView;
+    _dynamicBlurView.maskView = _blurOpacityMaskView;
+    _fixedMaterialView.alpha = self.blurOpacity;
 }
 
 - (void)setBlurOpacity:(CGFloat)blurOpacity {
@@ -186,15 +257,27 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     NSInteger nextStyle = NPGReadBlurStyle();
     CGFloat nextIntensity = NPGReadBlurIntensity();
     BOOL changedStyle = nextStyle != self.blurStyleIndex;
+    BOOL changedIntensity = fabs(nextIntensity - self.blurIntensity) > 0.0001;
     self.blurStyleIndex = nextStyle;
     self.blurIntensity = nextIntensity;
     self.blurOpacity = NPGReadBlurOpacity();
+    BOOL fixed = nextStyle == 20;
+    _fixedMaterialView.hidden = !fixed;
+    _dynamicBlurView.hidden = fixed;
+    if (fixed) {
+        [self.blurAnimator stopAnimation:YES];
+        self.blurAnimator = nil;
+        _dynamicBlurView.effect = nil;
+        if (changedStyle || changedIntensity || _fixedMaterialView.image == nil)
+            [self npg_updateFixedMaterialAppearance];
+        return;
+    }
     if (changedStyle || self.blurAnimator == nil) {
         [self.blurAnimator stopAnimation:YES];
         UIBlurEffect *effect = [UIBlurEffect effectWithStyle:NPGBlurStyleForIndex(nextStyle)];
         __weak NPGGlassPlatterView *weakSelf = self;
         self.blurAnimator = [[UIViewPropertyAnimator alloc] initWithDuration:1.0 curve:UIViewAnimationCurveLinear animations:^{
-            weakSelf.platter.effect = effect;
+            weakSelf.dynamicBlurView.effect = effect;
         }];
         [self.blurAnimator startAnimation];
         [self.blurAnimator pauseAnimation];
@@ -202,9 +285,15 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     self.blurAnimator.fractionComplete = nextIntensity;
 }
 
+- (void)npg_updateFixedMaterialAppearance {
+    BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    _fixedMaterialView.image = NPGFixedRegularImage(dark, self.blurIntensity);
+}
+
 - (void)setBlurIntensity:(CGFloat)blurIntensity {
     _blurIntensity = fmin(fmax(blurIntensity, 0.0), 1.0);
-    if (self.blurAnimator) self.blurAnimator.fractionComplete = _blurIntensity;
+    if (self.blurStyleIndex == 20) [self npg_updateFixedMaterialAppearance];
+    else if (self.blurAnimator) self.blurAnimator.fractionComplete = _blurIntensity;
 }
 
 - (void)npg_updateEdgeAppearance {
