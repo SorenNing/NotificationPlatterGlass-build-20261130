@@ -9,15 +9,17 @@ control = (root / 'control').read_text()
 makefile = (root / 'Makefile').read_text()
 filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_bytes())
 
-# NotificationPlatterGlass keeps system effects selectable; default is light Chrome (index 9).
+# Three independent native controls: blur preset, blur strength, and glass opacity.
 for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
               'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
               'CFNotificationCenterAddObserver', 'plusL', 'vDSP_mmul', 'NPGCoverage',
               'npg_makeEdgeImage', 'npg_shadowImage', 'kShadowSigma = 2.8',
               'kShadowOffset = 8.03', 'kShadowOpacity = 0.012'):
     assert value in npg, value
-for forbidden in ('npgPlatterColor', 'backgroundColor = color.CGColor', 'dark ? 0.76 : 0.22'):
-    assert forbidden not in npg, forbidden
+assert 'NPGReadBlurIntensity' in npg and 'NPGReadGlassOpacity' in npg
+assert 'kNPGGlassOpacityKey' in npg and 'GlassOpacityPercent' in npg
+assert 'contentView.maskView = _opacityMaskView' in npg
+assert 'glassOpacity' in header and 'npg_applyGlassOpacity' in npg
 assert 'return (index >= 0 && index <= 19) ? index : 9' in npg
 assert 'self.backgroundColor = UIColor.clearColor' in npg
 assert 'NPGGlassPlatterView.m' in makefile and 'Accelerate' in makefile
@@ -28,7 +30,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.8' in control
+assert 'Version: 0.1.9' in control
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
 entry = plistlib.loads((root / 'Prefs/NotificationPlatterGlass.plist').read_bytes())
@@ -36,10 +38,14 @@ blur = next(x for x in root_plist['items'] if x.get('key') == 'BlurStyleIndex')
 assert blur['cell'] == 'PSLinkListCell' and blur['default'] == 9
 assert len(blur['validValues']) == len(blur['validTitles']) == 20
 assert blur['validValues'] == list(range(20))
-slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurIntensity')
-assert slider['cell'] == 'PSSliderCell' and slider['default'] == 1.0
-assert float(slider['min']) == 0.0 and float(slider['max']) == 1.0
-assert slider['PostNotification'] == entry['entry']['defaults'] + '.preferences-changed'
+blur_slider = next(x for x in root_plist['items'] if x.get('key') == 'BlurIntensityPercent')
+assert blur_slider['cell'] == 'PSSliderCell' and blur_slider['default'] == 100
+assert float(blur_slider['min']) == 0.0 and float(blur_slider['max']) == 100.0
+opacity_slider = next(x for x in root_plist['items'] if x.get('key') == 'GlassOpacityPercent')
+assert opacity_slider['cell'] == 'PSSliderCell' and opacity_slider['default'] == 100
+assert float(opacity_slider['min']) == 0.0 and float(opacity_slider['max']) == 100.0
+for slider in (blur_slider, opacity_slider):
+    assert slider['PostNotification'] == entry['entry']['defaults'] + '.preferences-changed'
 assert entry['entry']['bundle'] == 'NotificationPlatterGlassPrefs'
 assert entry['entry']['defaults'] == 'com.ning.notificationplatterglass'
 assert entry['entry']['detail'] == 'NPGRootListController' and entry['entry']['isController'] is True

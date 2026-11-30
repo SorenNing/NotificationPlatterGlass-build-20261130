@@ -7,6 +7,7 @@
 
 @interface NPGGlassPlatterView ()
 @property(nonatomic,strong) UIVisualEffectView *platter;
+@property(nonatomic,strong) UIView *opacityMaskView;
 @property(nonatomic,strong) UIViewPropertyAnimator *blurAnimator;
 @property(nonatomic,strong) CALayer *shadowLayer;
 @property(nonatomic,strong) CALayer *edgeShadeLayer;
@@ -34,7 +35,8 @@ static const CGFloat kShadowOpacity = 0.012;
 static const CGFloat kRimMargin = 1.0;
 static CFStringRef const kNPGPreferencesDomain = CFSTR("com.ning.notificationplatterglass");
 static CFStringRef const kNPGBlurStyleKey = CFSTR("BlurStyleIndex");
-static CFStringRef const kNPGBlurIntensityKey = CFSTR("BlurIntensity");
+static CFStringRef const kNPGBlurIntensityKey = CFSTR("BlurIntensityPercent");
+static CFStringRef const kNPGGlassOpacityKey = CFSTR("GlassOpacityPercent");
 static CFStringRef const kNPGPreferencesChanged = CFSTR("com.ning.notificationplatterglass.preferences-changed");
 
 static UIBlurEffectStyle NPGBlurStyleForIndex(NSInteger index) {
@@ -64,13 +66,21 @@ static NSInteger NPGReadBlurStyle(void) {
 
 static CGFloat NPGReadBlurIntensity(void) {
     CFPropertyListRef value = CFPreferencesCopyAppValue(kNPGBlurIntensityKey, kNPGPreferencesDomain);
-    CGFloat intensity = 1.0;
-    if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberCGFloatType, &intensity);
+    CGFloat percent = 100.0;
+    if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberCGFloatType, &percent);
     if (value) CFRelease(value);
-    return fmin(fmax(intensity, 0.0), 1.0);
+    return fmin(fmax(percent, 0.0), 100.0) / 100.0;
 }
 
 static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny);
+
+static CGFloat NPGReadGlassOpacity(void) {
+    CFPropertyListRef value = CFPreferencesCopyAppValue(kNPGGlassOpacityKey, kNPGPreferencesDomain);
+    CGFloat percent = 100.0;
+    if (value && CFGetTypeID(value) == CFNumberGetTypeID()) CFNumberGetValue((CFNumberRef)value, kCFNumberCGFloatType, &percent);
+    if (value) CFRelease(value);
+    return fmin(fmax(percent, 0.0), 100.0) / 100.0;
+}
 
 static void NPGPreferencesDidChange(CFNotificationCenterRef center, void *observer, CFStringRef name,
                                     const void *object, CFDictionaryRef userInfo) {
@@ -107,7 +117,11 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     _platter = [[UIVisualEffectView alloc] initWithEffect:nil];
     _platter.userInteractionEnabled = NO;
     _platter.clipsToBounds = YES;
+    _opacityMaskView = [UIView new];
+    _opacityMaskView.backgroundColor = UIColor.whiteColor;
+    _platter.contentView.maskView = _opacityMaskView;
     [self addSubview:_platter];
+    self.glassOpacity = NPGReadGlassOpacity();
     _shadowLayer = [CALayer layer];
     _shadowLayer.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
     [self.layer addSublayer:_shadowLayer];
@@ -120,6 +134,7 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     [self.layer addSublayer:_edgeGlowLayer];
     CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), (__bridge const void *)self,
         NPGPreferencesDidChange, kNPGPreferencesChanged, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
+    [self npg_applyGlassOpacity];
     [self npg_updateBlurStyle];
     [self npg_updateEdgeAppearance];
 }
@@ -144,6 +159,8 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
     CGFloat radius = self.glassCornerRadius > 0 ? self.glassCornerRadius : MIN(CGRectGetWidth(body), CGRectGetHeight(body)) / 2.0;
     _platter.layer.cornerRadius = radius;
     _platter.layer.cornerCurve = kCACornerCurveContinuous;
+    _opacityMaskView.frame = _platter.contentView.bounds;
+    [self npg_applyGlassOpacity];
     [self npg_updateEdges];
     [self npg_updateShadow];
     [CATransaction commit];
@@ -155,9 +172,23 @@ static CGFloat NPGCoverage(CGFloat distance, CGFloat nx, CGFloat ny) {
         [self npg_updateEdgeAppearance];
 }
 
+- (void)npg_applyGlassOpacity {
+    _opacityMaskView.frame = _platter.contentView.bounds;
+    _opacityMaskView.alpha = self.glassOpacity;
+    _shadowLayer.opacity = self.glassOpacity;
+    _edgeShadeLayer.opacity = self.glassOpacity;
+    _edgeGlowLayer.opacity = self.glassOpacity;
+}
+
+- (void)setGlassOpacity:(CGFloat)glassOpacity {
+    _glassOpacity = fmin(fmax(glassOpacity, 0.0), 1.0);
+    if (_opacityMaskView) [self npg_applyGlassOpacity];
+}
+
 - (void)npg_updateBlurStyle {
     NSInteger nextStyle = NPGReadBlurStyle();
     CGFloat nextIntensity = NPGReadBlurIntensity();
+    self.glassOpacity = NPGReadGlassOpacity();
     BOOL changedStyle = nextStyle != self.blurStyleIndex;
     self.blurStyleIndex = nextStyle;
     self.blurIntensity = nextIntensity;
