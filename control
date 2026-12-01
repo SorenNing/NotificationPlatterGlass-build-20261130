@@ -1,6 +1,6 @@
 Package: com.ning.notificationplatterglass
 Name: 通知卡片玻璃
-Version: 0.1.22
+Version: 0.1.23
 Architecture: iphoneos-arm
 Description: 原生设置可选模糊样式，并调节插件模糊强度与透明度。
 Maintainer: Ning

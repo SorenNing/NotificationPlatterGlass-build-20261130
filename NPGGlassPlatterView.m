@@ -110,24 +110,22 @@ static UIImage *NPGCreateFixedRegularImage(BOOL dark, CGFloat intensity) {
             CGFloat grain = ((CGFloat)(hash ^ (hash >> 16)) / 4294967295.0) - 0.5;
             CGFloat topSheen = pow(fmax(0.0, 1.0 - v), 2.0);
             CGFloat sideGlow = exp(-pow((u - 0.12) / 0.20, 2.0));
-            CGFloat values[3];
-            if (dark) {
-                CGFloat base = 0.145 + 0.018 * topSheen;
-                CGFloat haze = strength * (0.018 * cloud + 0.004 * grain);
-                values[0] = base + haze;
-                values[1] = base + 0.008 + haze;
-                values[2] = base + 0.022 + haze + 0.006 * sideGlow;
-            } else {
-                CGFloat base = 0.845 + 0.030 * topSheen;
-                CGFloat haze = strength * (0.022 * cloud + 0.005 * grain);
-                values[0] = base - 0.010 + haze + 0.010 * sideGlow;
-                values[1] = base + haze + 0.008 * sideGlow;
-                values[2] = base + 0.025 + haze + 0.015 * sideGlow;
-            }
+            CGFloat lowerShade = pow(v, 3.0);
+            CGFloat base = dark ? 0.655 : 0.720;
+            CGFloat haze = strength * (0.018 * cloud + 0.003 * grain);
+            CGFloat sheen = 0.034 * topSheen + 0.014 * sideGlow;
+            CGFloat values[3] = {
+                base - 0.012 + sheen + haze - 0.010 * lowerShade,
+                base + sheen + haze - 0.009 * lowerShade,
+                base + 0.018 + 0.90 * sheen + haze - 0.007 * lowerShade
+            };
+            CGFloat alpha = fmin(fmax(0.84 + 0.09 * topSheen + 0.04 * sideGlow - 0.035 * lowerShade, 0.80), 0.98);
             size_t offset = (y * width + x) * 4;
-            for (size_t channel = 0; channel < 3; channel++)
-                pixels[offset + channel] = (uint8_t)lrint(fmin(fmax(values[channel], 0.0), 1.0) * 255.0);
-            pixels[offset + 3] = 255;
+            for (size_t channel = 0; channel < 3; channel++) {
+                CGFloat premultiplied = fmin(fmax(values[channel], 0.0), 1.0) * alpha;
+                pixels[offset + channel] = (uint8_t)lrint(premultiplied * 255.0);
+            }
+            pixels[offset + 3] = (uint8_t)lrint(alpha * 255.0);
         }
     }
     CGColorSpaceRef colorSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
