@@ -7,6 +7,7 @@
 @interface NPGGlassPlatterView ()
 @property(nonatomic,strong) UIView *platter;
 @property(nonatomic,strong) UIVisualEffectView *dynamicBlurView;
+@property(nonatomic,strong) UIView *overlapOcclusionView;
 @property(nonatomic,strong) UIImageView *fixedMaterialView;
 @property(nonatomic,strong) UIView *blurOpacityMaskView;
 @property(nonatomic,strong) UIViewPropertyAnimator *blurAnimator;
@@ -225,12 +226,24 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     _blurOpacityMaskView.backgroundColor = UIColor.whiteColor;
     _dynamicBlurView.maskView = _blurOpacityMaskView;
     [_platter addSubview:_dynamicBlurView];
+    _overlapOcclusionView = [UIView new];
+    _overlapOcclusionView.userInteractionEnabled = NO;
+    _overlapOcclusionView.backgroundColor = [UIColor colorWithWhite:0.82 alpha:0.78];
+    if (@available(iOS 13.0, *)) {
+        _overlapOcclusionView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+            return traits.userInterfaceStyle == UIUserInterfaceStyleDark
+                ? [UIColor colorWithWhite:0.10 alpha:0.80]
+                : [UIColor colorWithWhite:0.82 alpha:0.78];
+        }];
+    }
+    [_platter addSubview:_overlapOcclusionView];
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     _fixedMaterialView = [[UIImageView alloc] initWithImage:NPGFixedRegularImage(dark, self.blurIntensity)];
     _fixedMaterialView.userInteractionEnabled = NO;
     _fixedMaterialView.contentMode = UIViewContentModeScaleToFill;
     _fixedMaterialView.hidden = YES;
     [_platter addSubview:_fixedMaterialView];
+    _overlapOcclusionView.hidden = YES;
     [self addSubview:_platter];
     _shadowLayer = [CALayer layer];
     _shadowLayer.actions = @{ @"bounds": [NSNull null], @"position": [NSNull null], @"contents": [NSNull null] };
@@ -270,6 +283,9 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     CGRect materialBounds = _platter.bounds;
     if (!CGRectEqualToRect(_dynamicBlurView.frame, materialBounds)) _dynamicBlurView.frame = materialBounds;
     if (fabs(_dynamicBlurView.layer.cornerRadius - radius) > 0.001) _dynamicBlurView.layer.cornerRadius = radius;
+    if (!CGRectEqualToRect(_overlapOcclusionView.frame, materialBounds)) _overlapOcclusionView.frame = materialBounds;
+    if (fabs(_overlapOcclusionView.layer.cornerRadius - radius) > 0.001) _overlapOcclusionView.layer.cornerRadius = radius;
+    if (![_overlapOcclusionView.layer.cornerCurve isEqualToString:kCACornerCurveContinuous]) _overlapOcclusionView.layer.cornerCurve = kCACornerCurveContinuous;
     if (![_dynamicBlurView.layer.cornerCurve isEqualToString:kCACornerCurveContinuous]) _dynamicBlurView.layer.cornerCurve = kCACornerCurveContinuous;
     if (!CGRectEqualToRect(_fixedMaterialView.frame, materialBounds)) _fixedMaterialView.frame = materialBounds;
     if (fabs(_fixedMaterialView.layer.cornerRadius - radius) > 0.001) _fixedMaterialView.layer.cornerRadius = radius;
@@ -284,6 +300,7 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
     if ([self.traitCollection hasDifferentColorAppearanceComparedToTraitCollection:previous]) {
+        [self npg_applyBlurOpacity];
         [self npg_updateEdgeAppearance];
         if (self.blurStyleIndex == 20) [self npg_updateFixedMaterialAppearance];
     }
@@ -294,6 +311,9 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     if (!CGRectEqualToRect(_blurOpacityMaskView.frame, maskFrame)) _blurOpacityMaskView.frame = maskFrame;
     if (fabs(_blurOpacityMaskView.alpha - self.blurOpacity) > 0.001) _blurOpacityMaskView.alpha = self.blurOpacity;
     if (_dynamicBlurView.maskView != _blurOpacityMaskView) _dynamicBlurView.maskView = _blurOpacityMaskView;
+    CGFloat veilAlpha = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.80 : 0.78)
+        * self.blurOpacity;
+    if (fabs(_overlapOcclusionView.alpha - veilAlpha) > 0.001) _overlapOcclusionView.alpha = veilAlpha;
     if (fabs(_fixedMaterialView.alpha - self.blurOpacity) > 0.001) _fixedMaterialView.alpha = self.blurOpacity;
 }
 
@@ -315,6 +335,7 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     BOOL fixed = nextStyle == 20;
     _fixedMaterialView.hidden = !fixed;
     _dynamicBlurView.hidden = fixed;
+    _overlapOcclusionView.hidden = fixed;
     if (fixed) {
         [self.blurAnimator stopAnimation:YES];
         self.blurAnimator = nil;
