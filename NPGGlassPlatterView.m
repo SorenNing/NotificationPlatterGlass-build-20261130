@@ -375,6 +375,13 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
 }
 
 - (void)dealloc {
+    // Swipe-to-dismiss can release this view while its blur animator is paused.
+    // Stop it synchronously before releasing the animator to avoid UIKit's
+    // active animator assertion during teardown.
+    UIViewPropertyAnimator *animator = _blurAnimator;
+    if (animator && animator.state != UIViewAnimatingStateStopped)
+        [animator stopAnimation:YES];
+    _blurAnimator = nil;
     CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), (__bridge const void *)self,
                                        kNPGPreferencesChanged, NULL);
 }

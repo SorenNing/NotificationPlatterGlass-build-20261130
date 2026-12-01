@@ -95,13 +95,33 @@ static void NPGRestoreMaterial(UIView *material) {
 static void NPGUpdateMaterial(UIView *material) {
     if (!NSThread.isMainThread) return;
     if (CGRectIsEmpty(material.bounds)) { NPGRestoreMaterial(material); return; }
+    UIView *parent = material.superview;
+    if (parent == nil) { NPGRestoreMaterial(material); return; }
+    NPGGlassPlatterView *overlay = objc_getAssociatedObject(material, NPGOverlayKey);
+    if (overlay && overlay.superview == parent && material.hidden &&
+        [objc_getAssociatedObject(material, NPGMaterialValidatedKey) boolValue]) {
+        UIView *host = NPGAncestorWithClass(material, @"PLPlatterView");
+        BOOL confirmedShortLook = host &&
+            NPGHasClassInAncestors(host, @"NCNotificationShortLookView") &&
+            NPGHasClassInAncestors(host, @"NCNotificationListCell");
+        if (confirmedShortLook) {
+            NSUInteger materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
+            NSUInteger overlayIndex = [parent.subviews indexOfObjectIdenticalTo:overlay];
+            if (materialIndex != NSNotFound && overlayIndex != NSNotFound && overlayIndex == materialIndex + 1) {
+                CGRect frame = [host convertRect:host.bounds toView:parent];
+                CGFloat radius = host.layer.cornerRadius;
+                if (radius <= 0) radius = material.layer.cornerRadius;
+                if (radius <= 0) radius = MIN(frame.size.width, frame.size.height) * 0.24;
+                if (!CGRectEqualToRect(overlay.frame, frame)) overlay.frame = frame;
+                if (fabs(overlay.glassCornerRadius - radius) > 0.01) overlay.glassCornerRadius = radius;
+                return;
+            }
+        }
+    }
     if (!NPGIsTargetMaterial(material)) {
         NPGRestoreMaterial(material);
         return;
     }
-    UIView *parent = material.superview;
-    if (parent == nil) { NPGRestoreMaterial(material); return; }
-    NPGGlassPlatterView *overlay = objc_getAssociatedObject(material, NPGOverlayKey);
     if (overlay && overlay.superview != parent) {
         [overlay removeFromSuperview];
         objc_setAssociatedObject(material, NPGOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

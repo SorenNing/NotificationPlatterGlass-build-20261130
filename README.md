@@ -1,6 +1,8 @@
-# NotificationPlatterGlass 0.1.37
+# NotificationPlatterGlass 0.1.38
 
 Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
+
+- Swipe-dismiss stability/performance (0.1.38): stop a paused blur animator before glass-view teardown; cache the validated swipe-action material state and update only its geometry during gesture layout; reuse validated card-material identification to avoid repeated layer-description checks while preserving periodic hierarchy rescans.
 
 - Full-card glass coverage (0.1.37): size the plugin overlay to the enclosing PLPlatterView bounds, rather than the native material's possibly smaller bounds; keep the overlay aligned in its parent coordinate space and use the platter corner radius.
 - Restore full blur-mask behavior (0.1.37): remove the experimental 50% mask attenuation. BlurOpacityPercent again directly controls mask alpha, so its 100% default produces an unattenuated plugin blur; the native material remains hidden only while the plugin overlay is active.

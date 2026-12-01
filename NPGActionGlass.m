@@ -18,6 +18,9 @@ typedef NS_ENUM(NSUInteger, NPGActionKind) {
 @property(nonatomic,strong) CALayer *originalMask;
 @property(nonatomic,strong) CALayer *transparentMask;
 @property(nonatomic,strong) NPGGlassPlatterView *glass;
+@property(nonatomic) NPGActionKind kind;
+@property(nonatomic) CGFloat cachedCornerRadius;
+@property(nonatomic) BOOL fastPathValid;
 @property(nonatomic) BOOL updating;
 @end
 @implementation NPGActionGlassState
@@ -141,6 +144,9 @@ static UIView *NPGActionBackground(UIView *control, NPGActionKind kind) {
 }
 
 static void NPGActionDetach(NPGActionGlassState *state) {
+    state.fastPathValid = NO;
+    state.kind = NPGActionNone;
+    state.cachedCornerRadius = 0;
     CALayer *layer = state.material.layer;
     if (state.transparentMask && layer.mask == state.transparentMask) layer.mask = state.originalMask;
     [state.glass removeFromSuperview];
@@ -150,9 +156,37 @@ static void NPGActionDetach(NPGActionGlassState *state) {
     state.transparentMask = nil;
 }
 
+static BOOL NPGUpdateActionGlassFast(UIView *control, NPGActionGlassState *state) {
+    if (!state || state.updating || state.kind != NPGActionSwipe || !state.material || !state.glass ||
+        state.material.superview != control || !state.material.hidden || state.glass.superview != control ||
+        !control.window || !NPGActionIsClass(control, "PLPlatterActionButton")) return NO;
+    if (!state.fastPathValid) return NO;
+    UIView *material = state.material;
+    NPGGlassPlatterView *glass = state.glass;
+    CGRect bounds = material.bounds;
+    CGFloat w = CGRectGetWidth(bounds), h = CGRectGetHeight(bounds);
+    if (!isfinite(w) || !isfinite(h) || w <= 2 || h <= 2) return NO;
+    CGFloat radius = state.cachedCornerRadius;
+    if (!(radius > 0 && isfinite(radius))) return NO;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (fabs(glass.glassCornerRadius - radius) > 0.001) glass.glassCornerRadius = radius;
+    CGRect glassBounds = CGRectMake(0, 0, w, h);
+    if (!CGRectEqualToRect(glass.bounds, glassBounds)) glass.bounds = glassBounds;
+    if (!CGPointEqualToPoint(glass.center, material.center)) glass.center = material.center;
+    if (!CGAffineTransformEqualToTransform(glass.transform, material.transform)) glass.transform = material.transform;
+    if (glass.hidden != material.hidden) glass.hidden = material.hidden;
+    if (fabs(glass.alpha - material.alpha) > 0.001) glass.alpha = material.alpha;
+    if (glass.layer.zPosition != material.layer.zPosition) glass.layer.zPosition = material.layer.zPosition;
+    BOOL maskMatches = material.layer.mask == state.transparentMask;
+    [CATransaction commit];
+    return maskMatches;
+}
+
 static void NPGUpdateActionGlass(UIView *control) {
     if (!NSThread.isMainThread) return;
     NPGActionGlassState *state = objc_getAssociatedObject(control, NPGActionGlassKey);
+    if (NPGUpdateActionGlassFast(control, state)) return;
     if (state.updating) return;
     NPGActionKind kind = control.window ? NPGActionKindForControl(control) : NPGActionNone;
     UIView *material = NPGActionBackground(control, kind);
@@ -171,6 +205,7 @@ static void NPGUpdateActionGlass(UIView *control) {
     if (state.material != material || material == nil) NPGActionDetach(state);
     if (material != nil) {
         state.material = material;
+        state.kind = kind;
         if (!state.glass) {
             state.glass = [[NPGGlassPlatterView alloc] initWithFrame:CGRectZero];
             state.glass.userInteractionEnabled = NO;
@@ -185,6 +220,7 @@ static void NPGUpdateActionGlass(UIView *control) {
         if (!(radius > 0 && isfinite(radius))) radius = control.layer.cornerRadius;
         if (!(radius > 0 && isfinite(radius))) radius = shortSide * (kind == NPGActionToggle ? 0.5 : 0.24);
         radius = MIN(radius, shortSide * 0.5);
+        state.cachedCornerRadius = radius;
         if (fabs(glass.glassCornerRadius - radius) > 0.001) glass.glassCornerRadius = radius;
         CGRect glassBounds = CGRectMake(0, 0, w, h);
         if (!CGRectEqualToRect(glass.bounds, glassBounds)) glass.bounds = glassBounds;
@@ -202,6 +238,9 @@ static void NPGUpdateActionGlass(UIView *control) {
             state.originalMask = material.layer.mask;
             material.layer.mask = state.transparentMask;
         }
+        if (kind == NPGActionSwipe && glass.superview == control &&
+            state.material.superview == control && material.hidden &&
+            material.layer.mask == state.transparentMask) state.fastPathValid = YES;
     }
     [CATransaction commit];
     state.updating = NO;
@@ -209,6 +248,8 @@ static void NPGUpdateActionGlass(UIView *control) {
 
 static void NPGActionAfterMove(UIView *control) {
     if (!NSThread.isMainThread) return;
+    NPGActionGlassState *state = objc_getAssociatedObject(control, NPGActionGlassKey);
+    state.fastPathValid = NO; // Revalidate notification ancestry after reuse/reparenting.
     // Don't insert subviews during UIKit's window-attachment traversal.
     if (control.window) [control setNeedsLayout];
     else NPGUpdateActionGlass(control);
