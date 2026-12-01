@@ -1,6 +1,9 @@
-# NotificationPlatterGlass 0.1.38
+# NotificationPlatterGlass 0.1.39
 
 Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
+
+- Swipe-dismiss optimization (0.1.39): permit the existing swipe-action geometry fast path while the native material is visually suppressed by the plugin's transparent layer mask. The mask is still checked on every fast-path pass, and a mismatch falls back to full validation and restoration. Blur, opacity, rim, glow, shadow and the system gesture are unchanged.
+- Lock-screen wake remains unverified; this release does not hook or alter side-button, backlight or wake handling. The 0.1.38 animator teardown fix is retained. A timed device reproduction is still needed to diagnose the intermittent wake report.
 
 - Swipe-dismiss stability/performance (0.1.38): stop a paused blur animator before glass-view teardown; cache the validated swipe-action material state and update only its geometry during gesture layout; reuse validated card-material identification to avoid repeated layer-description checks while preserving periodic hierarchy rescans.
 

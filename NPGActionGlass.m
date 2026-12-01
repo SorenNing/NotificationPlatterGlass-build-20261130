@@ -158,7 +158,7 @@ static void NPGActionDetach(NPGActionGlassState *state) {
 
 static BOOL NPGUpdateActionGlassFast(UIView *control, NPGActionGlassState *state) {
     if (!state || state.updating || state.kind != NPGActionSwipe || !state.material || !state.glass ||
-        state.material.superview != control || !state.material.hidden || state.glass.superview != control ||
+        state.material.superview != control || state.glass.superview != control ||
         !control.window || !NPGActionIsClass(control, "PLPlatterActionButton")) return NO;
     if (!state.fastPathValid) return NO;
     UIView *material = state.material;
@@ -239,7 +239,7 @@ static void NPGUpdateActionGlass(UIView *control) {
             material.layer.mask = state.transparentMask;
         }
         if (kind == NPGActionSwipe && glass.superview == control &&
-            state.material.superview == control && material.hidden &&
+            state.material.superview == control &&
             material.layer.mask == state.transparentMask) state.fastPathValid = YES;
     }
     [CATransaction commit];
