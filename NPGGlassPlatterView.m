@@ -232,7 +232,7 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     if (@available(iOS 13.0, *)) {
         _overlapOcclusionView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
             return traits.userInterfaceStyle == UIUserInterfaceStyleDark
-                ? [UIColor colorWithWhite:0.10 alpha:0.80]
+                ? [UIColor colorWithWhite:0.72 alpha:0.78]
                 : [UIColor colorWithWhite:0.82 alpha:0.78];
         }];
     }
@@ -311,8 +311,7 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     if (!CGRectEqualToRect(_blurOpacityMaskView.frame, maskFrame)) _blurOpacityMaskView.frame = maskFrame;
     if (fabs(_blurOpacityMaskView.alpha - self.blurOpacity) > 0.001) _blurOpacityMaskView.alpha = self.blurOpacity;
     if (_dynamicBlurView.maskView != _blurOpacityMaskView) _dynamicBlurView.maskView = _blurOpacityMaskView;
-    CGFloat veilAlpha = (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.80 : 0.78)
-        * self.blurOpacity;
+    CGFloat veilAlpha = 0.78 * self.blurOpacity;
     if (fabs(_overlapOcclusionView.alpha - veilAlpha) > 0.001) _overlapOcclusionView.alpha = veilAlpha;
     if (fabs(_fixedMaterialView.alpha - self.blurOpacity) > 0.001) _fixedMaterialView.alpha = self.blurOpacity;
 }
