@@ -47,6 +47,16 @@ static UIView *NPGActionReadView(UIView *view, const char *name) {
     return [value isKindOfClass:UIView.class] ? value : nil;
 }
 
+static UIView *NPGActionReadIvarView(UIView *view, const char *name) {
+    if (!view || !name) return nil;
+    Ivar ivar = class_getInstanceVariable(object_getClass(view), name);
+    if (!ivar) return nil;
+    const char *encoding = ivar_getTypeEncoding(ivar);
+    if (!encoding || encoding[0] != '@') return nil;
+    id value = object_getIvar(view, ivar);
+    return [value isKindOfClass:UIView.class] ? value : nil;
+}
+
 static CGFloat NPGActionReadRadius(UIView *view, const char *name) {
     SEL sel = sel_registerName(name);
     Method method = class_getInstanceMethod(object_getClass(view), sel);
@@ -71,9 +81,15 @@ static NPGActionKind NPGActionKindForControl(UIView *control) {
         UIView *group = NPGActionAncestor(pair, "NCNotificationListCoalescingControlsView");
         if (NPGActionAncestor(group, "NCNotificationListView")) return NPGActionToggle;
         UIView *section = NPGActionAncestor(control, "NCNotificationListSectionHeaderView");
-        // The section header owns the Notification Center ×. Require object
-        // identity, as this header can be hosted outside the inner list view.
-        if (section && NPGActionReadView(section, "clearButton") == control) return NPGActionToggle;
+        // Section-header controls are kept as private ivars on iOS 17.x;
+        // neither is guaranteed to have a public Objective-C getter.
+        if (section) {
+            UIView *clear = NPGActionReadView(section, "clearButton");
+            if (!clear) clear = NPGActionReadIvarView(section, "_clearButton");
+            UIView *collapse = NPGActionReadView(section, "collapseButton");
+            if (!collapse) collapse = NPGActionReadIvarView(section, "_collapseButton");
+            if (clear == control || collapse == control) return NPGActionToggle;
+        }
     }
     return NPGActionNone;
 }
