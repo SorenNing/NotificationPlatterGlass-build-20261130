@@ -47,8 +47,9 @@ assert 'CGRectEqualToRect(overlay.frame, overlayFrame)' in src
 assert 'if (!CGRectEqualToRect(_platter.frame, body)) _platter.frame = body' in npg
 assert '_dynamicBlurView.maskView != _blurOpacityMaskView' in npg
 assert 'overlapOcclusionView.hidden = fixed' in npg
-assert 'CGFloat veilAlpha =' in npg and '* self.blurOpacity' in npg
-assert 'colorWithWhite:0.82 alpha:0.78' in npg and 'colorWithWhite:0.92 alpha:0.78' in npg
+assert 'CGFloat veilAlpha = 0.65;' in npg
+assert '* self.blurOpacity' not in npg[npg.index('CGFloat veilAlpha ='):npg.index('if (fabs(_overlapOcclusionView.alpha') + 1]
+assert 'colorWithWhite:0.72 alpha:0.78' in npg and 'colorWithWhite:0.92 alpha:0.78' in npg
 assert 'npg_updateBlurStyle' in npg and 'UIBlurEffectStyleForIndex' not in npg
 assert 'NPGCachedEdgeImage' in npg
 assert 'self.edgeKey = key' in npg and 'self.edgeShadeLayer.contents' in npg
@@ -73,7 +74,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.29' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.30' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
