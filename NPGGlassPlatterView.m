@@ -34,7 +34,8 @@ static const CGFloat kChromeInset = 1.0/3.0;
 static const CGFloat kChromeOutset = 1.0/6.0;
 static const CGFloat kShadowSigma = 2.8;
 static const CGFloat kShadowOffset = 8.03;
-static const CGFloat kShadowOpacity = 0.012;
+static const CGFloat kShadowOpacity = 0.015;
+static const CGFloat kEdgeRimIntensity = 1.20;
 static const CGFloat kRimMargin = 1.0;
 static CFStringRef const kNPGPreferencesDomain = CFSTR("com.ning.notificationplatterglass");
 static CFStringRef const kNPGBlurStyleKey = CFSTR("BlurStyleIndex");
@@ -391,7 +392,7 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
                     else { NSInteger i = (NSInteger)p; CGFloat f = p - i; gl = [profile[i] doubleValue] + ([profile[i + 1] doubleValue] - [profile[i] doubleValue]) * f; }
                 }
                 /* Preserve the original directional profile, scaled by the brightness slider. */
-                glow = gl * vertical * inside * lightScale;
+                glow = gl * vertical * inside * lightScale * kEdgeRimIntensity;
                 if (ny < 0) shade += 0.016 * exp(-pow((depth - 33 * widthScale) / (18 * widthScale), 2)) * ny * ny * inside;
                 shade += 0.021 * exp(-pow(depth / (35 * widthScale), 2)) * nx * nx * inside;
             }
@@ -402,7 +403,7 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
             bytes[off + 3] = gb;
             bytes[off] = bytes[off + 1] = bytes[off + 2] = gb;
         } else {
-            uint8_t sb = (uint8_t)(MIN(MAX(shade * lightScale, 0), 1) * 255);
+            uint8_t sb = (uint8_t)(MIN(MAX(shade * lightScale * 1.15, 0), 1) * 255);
             bytes[off + 3] = sb;
         }
     }
