@@ -309,8 +309,9 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
 - (void)npg_applyBlurOpacity {
     CGRect maskFrame = _dynamicBlurView.bounds;
     if (!CGRectEqualToRect(_blurOpacityMaskView.frame, maskFrame)) _blurOpacityMaskView.frame = maskFrame;
-    CGFloat maskAlpha = self.blurOpacity * 0.50;
+    CGFloat maskAlpha = self.blurOpacity;
     if (fabs(_blurOpacityMaskView.alpha - maskAlpha) > 0.001) _blurOpacityMaskView.alpha = maskAlpha;
+    if (fabs(_dynamicBlurView.alpha - 1.0) > 0.001) _dynamicBlurView.alpha = 1.0;
     if (_dynamicBlurView.maskView != _blurOpacityMaskView) _dynamicBlurView.maskView = _blurOpacityMaskView;
     CGFloat veilAlpha = 0.65;
     if (fabs(_overlapOcclusionView.alpha - veilAlpha) > 0.001) _overlapOcclusionView.alpha = veilAlpha;

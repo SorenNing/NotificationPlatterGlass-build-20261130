@@ -22,8 +22,11 @@ for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChro
 assert 'NPGReadBlurIntensity' in npg and 'NPGReadBlurOpacity' in npg
 assert 'kNPGBlurOpacityKey' in npg and 'BlurOpacityPercent' in npg
 assert '_dynamicBlurView.maskView = _blurOpacityMaskView' in npg
-assert 'CGFloat maskAlpha = self.blurOpacity * 0.50;' in npg
-assert 'blurOpacity * 0.50' in (root / 'README.md').read_text() or '50%' in (root / 'README.md').read_text()
+assert 'CGFloat maskAlpha = self.blurOpacity;' in npg
+assert '_dynamicBlurView.alpha = 1.0' in npg
+assert 'blurOpacity * 0.50' not in npg and '50% of BlurOpacityPercent' not in (root / 'README.md').read_text()
+assert '[platterHost convertRect:platterHost.bounds toView:parent]' in src
+assert 'Version: 0.1.37' in control
 assert 'blurOpacity' in header and 'npg_applyBlurOpacity' in npg
 assert 'NPGReadGlassOpacity' not in npg and 'GlassOpacityPercent' not in npg
 assert 'glassOpacity' not in header and 'opacityMaskView' not in npg
@@ -79,7 +82,9 @@ assert 'material.hidden = NO' in src  # restored only when the target hierarchy 
 assert 'material.hidden = YES' in src  # original system material stays hidden while plugin blur is active
 assert 'materialIndex + 1' in src and 'overlayIndex' in src
 assert 'native material stays hidden' in (root / 'README.md').read_text() or 'native material' not in (root / 'README.md').read_text()
-assert 'CGRect overlayFrame = [material convertRect:material.bounds toView:parent]' in src
+assert 'CGRect overlayFrame = platterHost' in src
+assert '[material convertRect:material.bounds toView:parent]' in src
+assert 'radius = platterHost.layer.cornerRadius' in src
 assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'NPGIsLiveActivityPlatter' in src and 'NPGIsTargetPlatter' in src
 assert 'NCNotificationListSupplementaryHostingView' in src
@@ -91,7 +96,7 @@ assert 'if (liveActivity) return view.superview == platter;' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.36' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.37' in control and 'Architecture: iphoneos-arm' in control
 
 # Button integration is separate from the existing card-material route.
 actions = (root / 'NPGActionGlass.m').read_text()
@@ -114,7 +119,7 @@ assert '[[NPGGlassPlatterView alloc]' in actions and 'belowSubview:material' in 
 assert 'glass.userInteractionEnabled = NO' in actions and 'glass.accessibilityElementsHidden = YES' in actions
 assert 'layer.mask == state.transparentMask' in actions and 'layer.mask = state.originalMask' in actions
 assert 'if (*original) return;' in actions and 'method_getNumberOfArguments(method) != 2' in actions
-assert 'notification-platter-glass-0.1.36-' in (root / '.github/workflows/build.yml').read_text()
+assert 'notification-platter-glass-0.1.37-' in (root / '.github/workflows/build.yml').read_text()
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())

@@ -108,15 +108,13 @@ static void NPGUpdateMaterial(UIView *material) {
         overlay = nil;
     }
     if ([objc_getAssociatedObject(material, NPGInstallingKey) boolValue]) return;
-    CGRect overlayFrame = [material convertRect:material.bounds toView:parent];
-    CGFloat radius = material.layer.cornerRadius;
-    UIView *platterHost = nil;
-    if (radius <= 0) {
-        platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
-        if (platterHost == nil) platterHost = parent;
-        radius = platterHost.layer.cornerRadius;
-    }
-    if (radius <= 0) radius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
+    UIView *platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
+    CGRect overlayFrame = platterHost
+        ? [platterHost convertRect:platterHost.bounds toView:parent]
+        : [material convertRect:material.bounds toView:parent];
+    CGFloat radius = platterHost.layer.cornerRadius;
+    if (radius <= 0) radius = material.layer.cornerRadius;
+    if (radius <= 0) radius = MIN(overlayFrame.size.width, overlayFrame.size.height) * 0.24;
     NSUInteger materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
     if (materialIndex == NSNotFound) materialIndex = 0;
     NSUInteger overlayIndex = MIN(materialIndex + 1, parent.subviews.count);
