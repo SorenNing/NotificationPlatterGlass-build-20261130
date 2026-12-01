@@ -74,7 +74,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.33' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.34' in control and 'Architecture: iphoneos-arm' in control
 
 # Button integration is separate from the existing card-material route.
 actions = (root / 'NPGActionGlass.m').read_text()
@@ -87,12 +87,17 @@ for target in ('PLPlatterActionButton', 'PLPlatterActionButtonsView', 'PLActionB
 assert 'NPGActionReadIvarView(section, "_clearButton")' in actions
 assert 'NPGActionReadIvarView(section, "_collapseButton")' in actions
 assert 'object_getIvar(view, ivar)' in actions and "encoding[0] != '@'" in actions
+assert 'NPGActionDirectMaterialView(control)' in actions
+assert 'if (NPGActionContainsForegroundGraphic(material)) return nil;' in actions
+assert 'else if (foreground == nil && glyph == nil && material.subviews.count != 0)' in actions
 assert 'material.superview != control' in actions and 'foreground isDescendantOfView:material' in actions
+assert '[child isKindOfClass:UILabel.class]' in actions and '[child isKindOfClass:UIImageView.class]' in actions
+assert '[child isKindOfClass:UIButton.class]' in actions
 assert '[[NPGGlassPlatterView alloc]' in actions and 'belowSubview:material' in actions
 assert 'glass.userInteractionEnabled = NO' in actions and 'glass.accessibilityElementsHidden = YES' in actions
 assert 'layer.mask == state.transparentMask' in actions and 'layer.mask = state.originalMask' in actions
 assert 'if (*original) return;' in actions and 'method_getNumberOfArguments(method) != 2' in actions
-assert 'notification-platter-glass-0.1.33-' in (root / '.github/workflows/build.yml').read_text()
+assert 'notification-platter-glass-0.1.34-' in (root / '.github/workflows/build.yml').read_text()
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())

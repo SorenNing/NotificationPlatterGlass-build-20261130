@@ -57,6 +57,25 @@ static UIView *NPGActionReadIvarView(UIView *view, const char *name) {
     return [value isKindOfClass:UIView.class] ? value : nil;
 }
 
+static UIView *NPGActionDirectMaterialView(UIView *control) {
+    UIView *match = nil;
+    for (UIView *child in control.subviews) {
+        if (!NPGActionIsClass(child, "MTMaterialView")) continue;
+        if (match != nil) return nil; // Ambiguous layout: leave native controls untouched.
+        match = child;
+    }
+    return match;
+}
+
+static BOOL NPGActionContainsForegroundGraphic(UIView *view) {
+    for (UIView *child in view.subviews) {
+        if ([child isKindOfClass:UILabel.class] || [child isKindOfClass:UIImageView.class] ||
+            [child isKindOfClass:UIButton.class]) return YES;
+        if (NPGActionContainsForegroundGraphic(child)) return YES;
+    }
+    return NO;
+}
+
 static CGFloat NPGActionReadRadius(UIView *view, const char *name) {
     SEL sel = sel_registerName(name);
     Method method = class_getInstanceMethod(object_getClass(view), sel);
@@ -98,6 +117,11 @@ static UIView *NPGActionBackground(UIView *control, NPGActionKind kind) {
     if (kind == NPGActionNone) return nil;
     UIView *material = NPGActionReadView(control, kind == NPGActionSwipe ? "backgroundView" : "backgroundMaterialView");
     if (material == nil && kind != NPGActionSwipe) material = NPGActionReadView(control, "_backgroundMaterialView");
+    // In the observed iOS 17.2.1 NCToggleControl tree, the MTMaterialView is
+    // a direct child even though the private background getter is unavailable.
+    if (kind == NPGActionToggle &&
+        (!NPGActionIsClass(material, "MTMaterialView") || material.superview != control))
+        material = NPGActionDirectMaterialView(control);
     if (!NPGActionIsClass(material, "MTMaterialView") || material.superview != control) return nil;
 
     UIView *foreground = NPGActionReadView(control, kind == NPGActionClearAll ? "presentedView" : "titleLabel");
@@ -105,7 +129,14 @@ static UIView *NPGActionBackground(UIView *control, NPGActionKind kind) {
     UIView *glyph = kind == NPGActionToggle ? NPGActionReadView(control, "glyphView") : nil;
     if (foreground == material || [foreground isDescendantOfView:material] ||
         glyph == material || [glyph isDescendantOfView:material]) return nil;
-    if (foreground == nil && glyph == nil && material.subviews.count != 0) return nil;
+    if (kind == NPGActionToggle) {
+        // The observed NCToggleControl contains a plain UIView inside its
+        // direct MTMaterialView, while its UIImageView glyph is a sibling.
+        // Don't reject a valid material merely because it has that wrapper.
+        if (NPGActionContainsForegroundGraphic(material)) return nil;
+    } else if (foreground == nil && glyph == nil && material.subviews.count != 0) {
+        return nil;
+    }
     return material;
 }
 

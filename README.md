@@ -1,9 +1,10 @@
-# NotificationPlatterGlass 0.1.33
+# NotificationPlatterGlass 0.1.34
 
 Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
 
 - Notification action backgrounds (0.1.32): reuse the current notification-card glass for swipe Options/Clear, the notification-header × and grouped Fold/×, and the `clear-all-button` confirmation. Use the native control's own material geometry and retain its text, glyphs, hit area and handlers. No controls outside the notification hierarchy or full-screen preview blur are replaced.
-- Section-header Fold/× recognition fix (0.1.33): identify the exact controls retained by `NCNotificationListSectionHeaderView._collapseButton` and `_clearButton`, in addition to runtime accessors, so private ivar-only controls remain eligible for glass treatment.
+- Section-header Fold/× recognition fix (0.1.33): identify the exact controls retained by `NCNotificationListSectionHeaderView._collapseButton` and `_clearButton`.
+- Toggle material lookup fix (0.1.34): use the unique direct-child `MTMaterialView` shown in the supplied iOS 17.2.1 hierarchy when private getters are unavailable. Permit the observed plain UIView material wrapper while rejecting labels, images and buttons inside the material so foreground glyphs remain intact.
 
 - Blur presets include UIKit dynamic materials and Regular（固定）, a generated translucent frosted-glass texture.
 - The fixed preset has a clear, restrained neutral glass tint, a broad soft tonal field, a fine cloudy texture, and subtle top/side sheen. Dark appearance uses the same treatment, only slightly darker.
