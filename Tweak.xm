@@ -2,6 +2,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import "NPGGlassPlatterView.h"
+#import "NPGActionGlass.h"
 
 // Prototype scoped to the hierarchy observed on iOS 17.2.1:
 // NCNotificationListCell -> ... -> NCNotificationShortLookView -> PLPlatterView
@@ -159,6 +160,7 @@ static BOOL NPGInstallMethod(Class cls, SEL selector, IMP replacement, IMP *orig
 
 __attribute__((constructor)) static void NPGInit(void) {
     @autoreleasepool {
+        NPGInstallActionGlassHooks();
         static BOOL installed = NO;
         if (installed) return;
         Class platterClass = objc_getClass("PLPlatterView");

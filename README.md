@@ -1,6 +1,8 @@
-# NotificationPlatterGlass 0.1.31
+# NotificationPlatterGlass 0.1.32
 
-RootHide arm64e notification-card tweak for iOS 17.2.1.
+Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
+
+- Notification action backgrounds (0.1.32): reuse the current notification-card glass for swipe Options/Clear, the notification-header × and grouped Fold/×, and the `clear-all-button` confirmation. Use the native control's own material geometry and retain its text, glyphs, hit area and handlers. No controls outside the notification hierarchy or full-screen preview blur are replaced.
 
 - Blur presets include UIKit dynamic materials and Regular（固定）, a generated translucent frosted-glass texture.
 - The fixed preset has a clear, restrained neutral glass tint, a broad soft tonal field, a fine cloudy texture, and subtle top/side sheen. Dark appearance uses the same treatment, only slightly darker.
