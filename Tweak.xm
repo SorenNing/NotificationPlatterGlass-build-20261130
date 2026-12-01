@@ -4,9 +4,11 @@
 #import "NPGGlassPlatterView.h"
 #import "NPGActionGlass.h"
 
-// Prototype scoped to the hierarchy observed on iOS 17.2.1:
-// NCNotificationListCell -> ... -> NCNotificationShortLookView -> PLPlatterView
-// -> MTMaterialView whose MTMaterialLayer recipe is the notification platters group.
+// Notification-list glass targets are limited to two observed iOS 17.2.1 paths:
+// (1) NCNotificationListCell -> NCNotificationShortLookView -> PLPlatterView;
+// (2) NCNotificationListCell -> NCNotificationListSupplementaryHostingView ->
+//     PLPlatterView containing PLPlatterCustomContentView/CSActivityItemContentView.
+
 static const void *NPGOverlayKey = &NPGOverlayKey;
 static const void *NPGInstallingKey = &NPGInstallingKey;
 static const void *NPGMaterialCacheKey = &NPGMaterialCacheKey;
@@ -30,16 +32,42 @@ static UIView *NPGAncestorWithClass(UIView *view, NSString *name) {
     return nil;
 }
 
+static BOOL NPGContainsClassInSubtree(UIView *root, NSString *name) {
+    if ([NSStringFromClass(root.class) isEqualToString:name]) return YES;
+    for (UIView *child in root.subviews)
+        if (NPGContainsClassInSubtree(child, name)) return YES;
+    return NO;
+}
+
+// Live Activities and media-player notifications use a supplementary-hosting
+// path rather than NCNotificationShortLookView. Keep this exception tied to
+// both the notification-list cell and the specific activity content classes.
+static BOOL NPGIsLiveActivityPlatter(UIView *platter) {
+    if (!NPGHasClassInAncestors(platter, @"NCNotificationListCell") ||
+        !NPGHasClassInAncestors(platter, @"NCNotificationListSupplementaryHostingView")) return NO;
+    return NPGContainsClassInSubtree(platter, @"PLPlatterCustomContentView") &&
+           NPGContainsClassInSubtree(platter, @"CSActivityItemContentView");
+}
+
+static BOOL NPGIsTargetPlatter(UIView *platter) {
+    if (!NPGHasClassInAncestors(platter, @"NCNotificationListCell")) return NO;
+    return NPGHasClassInAncestors(platter, @"NCNotificationShortLookView") ||
+           NPGIsLiveActivityPlatter(platter);
+}
+
 static BOOL NPGIsTargetMaterial(UIView *view) {
     if (![NSStringFromClass(view.class) isEqualToString:@"MTMaterialView"]) return NO;
-    if (!NPGHasClassInAncestors(view, @"PLPlatterView")) return NO;
-    if (!NPGHasClassInAncestors(view, @"NCNotificationShortLookView")) return NO;
-    if (!NPGHasClassInAncestors(view, @"NCNotificationListCell")) return NO;
+    UIView *platter = NPGAncestorWithClass(view, @"PLPlatterView");
+    if (!platter || !NPGIsTargetPlatter(platter)) return NO;
+    BOOL liveActivity = NPGIsLiveActivityPlatter(platter);
     NSString *description = nil;
     @try { description = [view.layer description]; }
     @catch (__unused NSException *exception) { return NO; }
-    return [description containsString:@"MTMaterialLayer"] &&
-           [description containsString:@"NCNotification"] &&
+    if (![description containsString:@"MTMaterialLayer"]) return NO;
+    // In the supplied Live Activity tree, the full-card material is a direct
+    // PLPlatterView child; inner activity materials must remain untouched.
+    if (liveActivity) return view.superview == platter;
+    return [description containsString:@"NCNotification"] &&
            [description containsString:@"platters"];
 }
 
@@ -132,15 +160,13 @@ static void NPGVisitMaterials(UIView *root) {
 static void NPGPlatterLayout(id self, SEL cmd) {
     if (NPGOrigPlatterLayout) ((void (*)(id, SEL))NPGOrigPlatterLayout)(self, cmd);
     UIView *platter = (UIView *)self;
-    if (NPGHasClassInAncestors(platter, @"NCNotificationShortLookView") &&
-        NPGHasClassInAncestors(platter, @"NCNotificationListCell")) NPGVisitMaterials(platter);
+    if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter);
 }
 
 static void NPGPlatterDidMove(id self, SEL cmd) {
     if (NPGOrigPlatterDidMove) ((void (*)(id, SEL))NPGOrigPlatterDidMove)(self, cmd);
     UIView *platter = (UIView *)self;
-    if (NPGHasClassInAncestors(platter, @"NCNotificationShortLookView") &&
-        NPGHasClassInAncestors(platter, @"NCNotificationListCell")) NPGVisitMaterials(platter);
+    if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter);
 }
 
 static BOOL NPGInstallMethod(Class cls, SEL selector, IMP replacement, IMP *original) {
