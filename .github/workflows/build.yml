@@ -44,6 +44,6 @@ jobs:
           rm -f packages/*.deb
       - uses: actions/upload-artifact@v4
         with:
-          name: notification-platter-glass-0.1.35-${{ matrix.package_dir }}-${{ matrix.arch }}
+          name: notification-platter-glass-0.1.36-${{ matrix.package_dir }}-${{ matrix.arch }}
           path: packages/${{ matrix.package_dir }}/*.deb
           if-no-files-found: error

@@ -1,6 +1,10 @@
-# NotificationPlatterGlass 0.1.35
+# NotificationPlatterGlass 0.1.36
 
 Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
+
+- Player/live-activity retry (0.1.36): bounded, de-duplicated main-thread scans at 0.12s and 0.42s after supplementary-hosting platter lifecycle/layout, plus hosting-tree rescans. Existing target checks remain narrow; cached native materials are restored when a platter leaves the target hierarchy.
+- The selected native material stays hidden only while its aligned plugin overlay is active; material layout revalidates the sibling index/frame and repositions the overlay immediately after the backing material, preserving later foreground siblings.
+- Mask tint experiment (0.1.36): keep the mask neutral white and set its view alpha to 50% of BlurOpacityPercent, allowing more backdrop through for A/B observation. This can reveal more warm underlying artwork; device visual comparison is still required.
 
 - Notification action backgrounds (0.1.32): reuse the current notification-card glass for swipe Options/Clear, the notification-header × and grouped Fold/×, and the `clear-all-button` confirmation. Use the native control's own material geometry and retain its text, glyphs, hit area and handlers. No controls outside the notification hierarchy or full-screen preview blur are replaced.
 - Section-header Fold/× recognition fix (0.1.33): identify the exact controls retained by `NCNotificationListSectionHeaderView._collapseButton` and `_clearButton`.

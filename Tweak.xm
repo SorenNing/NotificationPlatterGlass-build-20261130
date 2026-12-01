@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
+#import <dispatch/dispatch.h>
 #import "NPGGlassPlatterView.h"
 #import "NPGActionGlass.h"
 
@@ -14,9 +15,15 @@ static const void *NPGInstallingKey = &NPGInstallingKey;
 static const void *NPGMaterialCacheKey = &NPGMaterialCacheKey;
 static const void *NPGMaterialScanTimeKey = &NPGMaterialScanTimeKey;
 static const void *NPGMaterialValidatedKey = &NPGMaterialValidatedKey;
+static const void *NPGPlatterScanPendingKey = &NPGPlatterScanPendingKey;
+static const void *NPGPlatterScanScheduleTimeKey = &NPGPlatterScanScheduleTimeKey;
+static const void *NPGHostingScanTimeKey = &NPGHostingScanTimeKey;
 static const CFTimeInterval NPGMaterialRescanInterval = 1.50;
+static const CFTimeInterval NPGPlatterScanScheduleInterval = 1.00;
 static IMP NPGOrigPlatterLayout;
 static IMP NPGOrigPlatterDidMove;
+static IMP NPGOrigMaterialLayout;
+static IMP NPGOrigHostingLayout;
 
 static BOOL NPGHasClassInAncestors(UIView *view, NSString *name) {
     for (UIView *node = view.superview; node != nil; node = node.superview) {
@@ -47,6 +54,11 @@ static BOOL NPGIsLiveActivityPlatter(UIView *platter) {
         !NPGHasClassInAncestors(platter, @"NCNotificationListSupplementaryHostingView")) return NO;
     return NPGContainsClassInSubtree(platter, @"PLPlatterCustomContentView") &&
            NPGContainsClassInSubtree(platter, @"CSActivityItemContentView");
+}
+
+static BOOL NPGIsPotentialLiveActivityPlatter(UIView *platter) {
+    return NPGHasClassInAncestors(platter, @"NCNotificationListCell") &&
+           NPGHasClassInAncestors(platter, @"NCNotificationListSupplementaryHostingView");
 }
 
 static BOOL NPGIsTargetPlatter(UIView *platter) {
@@ -81,14 +93,20 @@ static void NPGRestoreMaterial(UIView *material) {
 }
 
 static void NPGUpdateMaterial(UIView *material) {
-    if (!NSThread.isMainThread || CGRectIsEmpty(material.bounds)) return;
-    if (![objc_getAssociatedObject(material, NPGMaterialValidatedKey) boolValue] && !NPGIsTargetMaterial(material)) {
+    if (!NSThread.isMainThread) return;
+    if (CGRectIsEmpty(material.bounds)) { NPGRestoreMaterial(material); return; }
+    if (!NPGIsTargetMaterial(material)) {
         NPGRestoreMaterial(material);
         return;
     }
     UIView *parent = material.superview;
     if (parent == nil) { NPGRestoreMaterial(material); return; }
     NPGGlassPlatterView *overlay = objc_getAssociatedObject(material, NPGOverlayKey);
+    if (overlay && overlay.superview != parent) {
+        [overlay removeFromSuperview];
+        objc_setAssociatedObject(material, NPGOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        overlay = nil;
+    }
     if ([objc_getAssociatedObject(material, NPGInstallingKey) boolValue]) return;
     CGRect overlayFrame = [material convertRect:material.bounds toView:parent];
     CGFloat radius = material.layer.cornerRadius;
@@ -99,24 +117,32 @@ static void NPGUpdateMaterial(UIView *material) {
         radius = platterHost.layer.cornerRadius;
     }
     if (radius <= 0) radius = MIN(material.bounds.size.width, material.bounds.size.height) * 0.24;
+    NSUInteger materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
+    if (materialIndex == NSNotFound) materialIndex = 0;
+    NSUInteger overlayIndex = MIN(materialIndex + 1, parent.subviews.count);
+    NSUInteger currentOverlayIndex = overlay ? [parent.subviews indexOfObjectIdenticalTo:overlay] : NSNotFound;
     if (overlay != nil && overlay.superview == parent && material.hidden &&
-        CGRectEqualToRect(overlay.frame, overlayFrame) && fabs(overlay.glassCornerRadius - radius) < 0.01) return;
+        currentOverlayIndex == overlayIndex && CGRectEqualToRect(overlay.frame, overlayFrame) &&
+        fabs(overlay.glassCornerRadius - radius) < 0.01) return;
     objc_setAssociatedObject(material, NPGInstallingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (platterHost == nil) {
         platterHost = NPGAncestorWithClass(material, @"PLPlatterView");
         if (platterHost == nil) platterHost = parent;
     }
-    NSUInteger materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
-    if (materialIndex == NSNotFound) materialIndex = 0;
-    NSUInteger overlayIndex = MIN(materialIndex + 1, parent.subviews.count);
-    if (overlay == nil || overlay.superview != parent) {
+    if (overlay == nil) {
         overlay = [[NPGGlassPlatterView alloc] initWithFrame:CGRectZero];
-        [parent insertSubview:overlay atIndex:overlayIndex];
         objc_setAssociatedObject(material, NPGOverlayKey, overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(material, NPGMaterialValidatedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    } else if ([parent.subviews indexOfObjectIdenticalTo:overlay] != overlayIndex) {
+    } else if (overlay.superview != nil && overlay.superview != parent) {
+        [overlay removeFromSuperview];
+    }
+    if (overlay.superview != parent || [parent.subviews indexOfObjectIdenticalTo:overlay] != overlayIndex) {
+        if (overlay.superview == parent) [overlay removeFromSuperview];
+        materialIndex = [parent.subviews indexOfObjectIdenticalTo:material];
+        if (materialIndex == NSNotFound) materialIndex = 0;
+        overlayIndex = MIN(materialIndex + 1, parent.subviews.count);
         [parent insertSubview:overlay atIndex:overlayIndex];
     }
+    objc_setAssociatedObject(material, NPGMaterialValidatedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!CGRectEqualToRect(overlay.frame, overlayFrame)) overlay.frame = overlayFrame;
     if (fabs(overlay.glassCornerRadius - radius) > 0.01) overlay.glassCornerRadius = radius;
     if (!material.hidden) material.hidden = YES;
@@ -133,12 +159,12 @@ static void NPGCollectMaterials(UIView *root, NSHashTable<UIView *> *materials) 
     }
 }
 
-static void NPGVisitMaterials(UIView *root) {
+static void NPGVisitMaterials(UIView *root, BOOL forceScan) {
     if (!NSThread.isMainThread) return;
     NSHashTable<UIView *> *cache = objc_getAssociatedObject(root, NPGMaterialCacheKey);
     CFTimeInterval now = CACurrentMediaTime();
     CFTimeInterval lastScan = [objc_getAssociatedObject(root, NPGMaterialScanTimeKey) doubleValue];
-    BOOL needsScan = cache == nil || now - lastScan >= NPGMaterialRescanInterval;
+    BOOL needsScan = forceScan || cache == nil || now - lastScan >= NPGMaterialRescanInterval;
     if (needsScan) {
         if (cache == nil) cache = [NSHashTable weakObjectsHashTable];
         for (UIView *material in cache.allObjects)
@@ -157,16 +183,85 @@ static void NPGVisitMaterials(UIView *root) {
     }
 }
 
+static void NPGSchedulePlatterScans(UIView *platter) {
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval lastScheduled = [objc_getAssociatedObject(platter, NPGPlatterScanScheduleTimeKey) doubleValue];
+    if (now - lastScheduled < NPGPlatterScanScheduleInterval ||
+        [objc_getAssociatedObject(platter, NPGPlatterScanPendingKey) boolValue]) return;
+    objc_setAssociatedObject(platter, NPGPlatterScanScheduleTimeKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    {
+        objc_setAssociatedObject(platter, NPGPlatterScanPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak UIView *weakPlatter = platter;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            UIView *strongPlatter = weakPlatter;
+            if (!strongPlatter) return;
+            if (strongPlatter.window && NPGIsPotentialLiveActivityPlatter(strongPlatter))
+                NPGVisitMaterials(strongPlatter, YES);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                UIView *finalPlatter = weakPlatter;
+                if (!finalPlatter) return;
+                if (finalPlatter.window && NPGIsPotentialLiveActivityPlatter(finalPlatter))
+                    NPGVisitMaterials(finalPlatter, YES);
+                objc_setAssociatedObject(finalPlatter, NPGPlatterScanPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            });
+        });
+    }
+}
+
+static void NPGRestorePlatterCache(UIView *platter) {
+    NSHashTable<UIView *> *cache = objc_getAssociatedObject(platter, NPGMaterialCacheKey);
+    for (UIView *material in cache.allObjects) NPGRestoreMaterial(material);
+    [cache removeAllObjects];
+    objc_setAssociatedObject(platter, NPGMaterialCacheKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(platter, NPGMaterialScanTimeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static void NPGPlatterLayout(id self, SEL cmd) {
     if (NPGOrigPlatterLayout) ((void (*)(id, SEL))NPGOrigPlatterLayout)(self, cmd);
     UIView *platter = (UIView *)self;
-    if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter);
+    if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter, NO);
+    else if (NPGIsPotentialLiveActivityPlatter(platter)) NPGSchedulePlatterScans(platter);
 }
 
 static void NPGPlatterDidMove(id self, SEL cmd) {
     if (NPGOrigPlatterDidMove) ((void (*)(id, SEL))NPGOrigPlatterDidMove)(self, cmd);
     UIView *platter = (UIView *)self;
-    if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter);
+    if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter, YES);
+    else if (NPGHasClassInAncestors(platter, @"NCNotificationListCell")) {
+        NPGVisitMaterials(platter, YES);
+        if (NPGIsPotentialLiveActivityPlatter(platter)) NPGSchedulePlatterScans(platter);
+    } else NPGRestorePlatterCache(platter);
+}
+
+static void NPGScanHostingTree(UIView *root) {
+    if ([NSStringFromClass(root.class) isEqualToString:@"PLPlatterView"]) {
+        UIView *platter = root;
+        if (NPGIsTargetPlatter(platter)) NPGVisitMaterials(platter, NO);
+        else NPGRestorePlatterCache(platter);
+        if (NPGIsPotentialLiveActivityPlatter(platter)) NPGSchedulePlatterScans(platter);
+    }
+    for (UIView *child in root.subviews) NPGScanHostingTree(child);
+}
+
+static void NPGHostingLayout(id self, SEL cmd) {
+    if (NPGOrigHostingLayout) ((void (*)(id, SEL))NPGOrigHostingLayout)(self, cmd);
+    UIView *hosting = (UIView *)self;
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval last = [objc_getAssociatedObject(hosting, NPGHostingScanTimeKey) doubleValue];
+    if (now - last < 0.20) return;
+    objc_setAssociatedObject(hosting, NPGHostingScanTimeKey, @(now), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    NPGScanHostingTree(hosting);
+}
+
+static void NPGMaterialLayout(id self, SEL cmd) {
+    if (NPGOrigMaterialLayout) ((void (*)(id, SEL))NPGOrigMaterialLayout)(self, cmd);
+    UIView *material = (UIView *)self;
+    UIView *platter = NPGAncestorWithClass(material, @"PLPlatterView");
+    if (!platter) return;
+    // Existing overlays need geometry/z-order refresh. New candidates are
+    // inspected only inside a confirmed notification platter.
+    if (objc_getAssociatedObject(material, NPGOverlayKey) || NPGIsTargetPlatter(platter))
+        NPGUpdateMaterial(material);
 }
 
 static BOOL NPGInstallMethod(Class cls, SEL selector, IMP replacement, IMP *original) {
@@ -186,13 +281,27 @@ static BOOL NPGInstallMethod(Class cls, SEL selector, IMP replacement, IMP *orig
 
 __attribute__((constructor)) static void NPGInit(void) {
     @autoreleasepool {
-        NPGInstallActionGlassHooks();
-        static BOOL installed = NO;
-        if (installed) return;
+        static BOOL actionsInstalled = NO;
+        if (!actionsInstalled) {
+            actionsInstalled = YES;
+            NPGInstallActionGlassHooks();
+        }
+        static BOOL platterLayoutInstalled = NO;
+        static BOOL platterDidMoveInstalled = NO;
+        static BOOL hostingLayoutInstalled = NO;
+        static BOOL materialLayoutInstalled = NO;
         Class platterClass = objc_getClass("PLPlatterView");
-        if (platterClass == Nil) return;
-        installed = YES;
-        NPGInstallMethod(platterClass, @selector(layoutSubviews), (IMP)NPGPlatterLayout, &NPGOrigPlatterLayout);
-        NPGInstallMethod(platterClass, @selector(didMoveToWindow), (IMP)NPGPlatterDidMove, &NPGOrigPlatterDidMove);
+        if (platterClass != Nil) {
+            if (!platterLayoutInstalled)
+                platterLayoutInstalled = NPGInstallMethod(platterClass, @selector(layoutSubviews), (IMP)NPGPlatterLayout, &NPGOrigPlatterLayout);
+            if (!platterDidMoveInstalled)
+                platterDidMoveInstalled = NPGInstallMethod(platterClass, @selector(didMoveToWindow), (IMP)NPGPlatterDidMove, &NPGOrigPlatterDidMove);
+        }
+        Class hostingClass = objc_getClass("NCNotificationListSupplementaryHostingView");
+        if (hostingClass != Nil && !hostingLayoutInstalled)
+            hostingLayoutInstalled = NPGInstallMethod(hostingClass, @selector(layoutSubviews), (IMP)NPGHostingLayout, &NPGOrigHostingLayout);
+        Class materialClass = objc_getClass("MTMaterialView");
+        if (materialClass != Nil && !materialLayoutInstalled)
+            materialLayoutInstalled = NPGInstallMethod(materialClass, @selector(layoutSubviews), (IMP)NPGMaterialLayout, &NPGOrigMaterialLayout);
     }
 }

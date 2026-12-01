@@ -22,6 +22,8 @@ for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChro
 assert 'NPGReadBlurIntensity' in npg and 'NPGReadBlurOpacity' in npg
 assert 'kNPGBlurOpacityKey' in npg and 'BlurOpacityPercent' in npg
 assert '_dynamicBlurView.maskView = _blurOpacityMaskView' in npg
+assert 'CGFloat maskAlpha = self.blurOpacity * 0.50;' in npg
+assert 'blurOpacity * 0.50' in (root / 'README.md').read_text() or '50%' in (root / 'README.md').read_text()
 assert 'blurOpacity' in header and 'npg_applyBlurOpacity' in npg
 assert 'NPGReadGlassOpacity' not in npg and 'GlassOpacityPercent' not in npg
 assert 'glassOpacity' not in header and 'opacityMaskView' not in npg
@@ -40,6 +42,14 @@ assert 'EdgeBrightnessPercent' in npg and 'EdgeThicknessPercent' in npg
 assert 'NPGFixedEdgeImage' not in npg and 'contentsCenter' not in npg
 assert 'edgeBrightness' in header and 'edgeThickness' in header
 assert 'NPGMaterialRescanInterval = 1.50' in src
+assert 'NPGPlatterScanScheduleInterval = 1.00' in src
+assert 'NPGSchedulePlatterScans(platter)' in src
+assert 'dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC))' in src
+assert 'dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC))' in src
+assert 'currentOverlayIndex == overlayIndex' in src
+assert 'if (overlay.superview != parent || [parent.subviews indexOfObjectIdenticalTo:overlay] != overlayIndex)' in src
+assert 'NPGInstallMethod(materialClass, @selector(layoutSubviews)' in src
+assert 'NPGRestorePlatterCache(platter)' in src
 assert 'NPGMaterialValidatedKey, nil' in src
 assert 'cache.allObjects' in src
 assert 'NPGCollectMaterials(root, cache)' in src
@@ -81,7 +91,7 @@ assert 'if (liveActivity) return view.superview == platter;' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.35' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.36' in control and 'Architecture: iphoneos-arm' in control
 
 # Button integration is separate from the existing card-material route.
 actions = (root / 'NPGActionGlass.m').read_text()
@@ -104,7 +114,7 @@ assert '[[NPGGlassPlatterView alloc]' in actions and 'belowSubview:material' in 
 assert 'glass.userInteractionEnabled = NO' in actions and 'glass.accessibilityElementsHidden = YES' in actions
 assert 'layer.mask == state.transparentMask' in actions and 'layer.mask = state.originalMask' in actions
 assert 'if (*original) return;' in actions and 'method_getNumberOfArguments(method) != 2' in actions
-assert 'notification-platter-glass-0.1.35-' in (root / '.github/workflows/build.yml').read_text()
+assert 'notification-platter-glass-0.1.36-' in (root / '.github/workflows/build.yml').read_text()
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
