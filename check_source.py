@@ -13,7 +13,7 @@ filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_byte
 for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
               'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
               'CFNotificationCenterAddObserver', 'plusL', 'kShadowSigma = 2.8',
-              'kShadowOffset = 8.03', 'kShadowOpacity = 0.015', 'kEdgeRimIntensity = 1.30',
+              'kShadowOffset = 8.03', 'kShadowOpacity = 0.015', 'kEdgeRimIntensity = 1.50',
               'lightScale * 1.15', 'NPGCoverage',
               'NPGReadEdgeValue', 'npg_updateEdges', 'EdgeBrightnessPercent',
               'EdgeThicknessPercent', 'gl * vertical * inside'):
@@ -68,7 +68,7 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.25' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.26' in control and 'Architecture: iphoneos-arm' in control
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())
