@@ -228,12 +228,12 @@ static CGImageRef NPGCachedEdgeImage(CGSize size, CGRect body, CGFloat radius, C
     [_platter addSubview:_dynamicBlurView];
     _overlapOcclusionView = [UIView new];
     _overlapOcclusionView.userInteractionEnabled = NO;
-    _overlapOcclusionView.backgroundColor = [UIColor colorWithWhite:0.82 alpha:0.78];
+    _overlapOcclusionView.backgroundColor = [UIColor colorWithWhite:0.92 alpha:0.78];
     if (@available(iOS 13.0, *)) {
         _overlapOcclusionView.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
             return traits.userInterfaceStyle == UIUserInterfaceStyleDark
-                ? [UIColor colorWithWhite:0.72 alpha:0.78]
-                : [UIColor colorWithWhite:0.82 alpha:0.78];
+                ? [UIColor colorWithWhite:0.82 alpha:0.78]
+                : [UIColor colorWithWhite:0.92 alpha:0.78];
         }];
     }
     [_platter addSubview:_overlapOcclusionView];
