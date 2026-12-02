@@ -26,7 +26,7 @@ assert 'CGFloat maskAlpha = self.blurOpacity;' in npg
 assert '_dynamicBlurView.alpha = 1.0' in npg
 assert 'blurOpacity * 0.50' not in npg and '50% of BlurOpacityPercent' not in (root / 'README.md').read_text()
 assert '[platterHost convertRect:platterHost.bounds toView:parent]' in src
-assert 'Version: 0.1.39' in control
+assert 'Version: 0.1.40' in control
 assert 'blurOpacity' in header and 'npg_applyBlurOpacity' in npg
 assert 'NPGReadGlassOpacity' not in npg and 'GlassOpacityPercent' not in npg
 assert 'glassOpacity' not in header and 'opacityMaskView' not in npg
@@ -64,7 +64,11 @@ assert 'CGFloat veilAlpha = 0.65;' in npg
 assert '* self.blurOpacity' not in npg[npg.index('CGFloat veilAlpha ='):npg.index('if (fabs(_overlapOcclusionView.alpha') + 1]
 assert 'colorWithWhite:0.42 alpha:0.78' in npg and 'colorWithWhite:0.72 alpha:0.78' in npg
 assert 'npg_updateBlurStyle' in npg and 'UIBlurEffectStyleForIndex' not in npg
-assert 'NPGCachedEdgeImage' in npg
+assert 'NPGCachedEdgeImages' in npg
+assert 'NPGEdgeImagePair' in npg and 'npg_makeEdgeImages' in npg
+assert 'shadeBytes[off + 3] = shadeByte' in npg
+assert 'glowBytes[off + 3] = glowByte' in npg
+assert '%.17g:%.17g:%.17g' in npg
 assert 'self.edgeKey = key' in npg and 'self.edgeShadeLayer.contents' in npg
 assert '0.50 + thickness' in npg
 assert 'CGFloat nx = 0, ny = dy < 0 ? -1 : 1' in npg
@@ -89,14 +93,17 @@ assert 'NCNotificationShortLookView' in src and 'NCNotificationListCell' in src
 assert 'NPGIsLiveActivityPlatter' in src and 'NPGIsTargetPlatter' in src
 assert 'NCNotificationListSupplementaryHostingView' in src
 assert 'PLPlatterCustomContentView' in src and 'CSActivityItemContentView' in src
-assert 'NPGContainsClassInSubtree(platter, @"PLPlatterCustomContentView")' in src
-assert 'NPGContainsClassInSubtree(platter, @"CSActivityItemContentView")' in src
+assert 'NPGFindLiveActivityContent' in src
+assert 'NPGContainsLiveActivityContent' in src
+assert 'hasCustomContent && hasActivityContent' in src
+assert 'NPGIsShortLookNotificationPlatter(platter)' in src
+assert 'if (!liveActivity && !NPGIsShortLookNotificationPlatter(platter)) return NO;' in src
 assert 'NPGIsTargetPlatter(platter)' in src
 assert 'if (liveActivity) return view.superview == platter;' in src
 assert 'PLPlatterView' in src and 'MTMaterialLayer' in src and 'platters' in src
 assert 'UIAlertController' not in src and 'NCBadgedIconView' not in src
 assert filter_data['Filter']['Bundles'] == ['com.apple.springboard']
-assert 'Version: 0.1.39' in control and 'Architecture: iphoneos-arm' in control
+assert 'Version: 0.1.40' in control and 'Architecture: iphoneos-arm' in control
 
 # Button integration is separate from the existing card-material route.
 actions = (root / 'NPGActionGlass.m').read_text()
@@ -127,7 +134,7 @@ assert '[[NPGGlassPlatterView alloc]' in actions and 'belowSubview:material' in 
 assert 'glass.userInteractionEnabled = NO' in actions and 'glass.accessibilityElementsHidden = YES' in actions
 assert 'layer.mask == state.transparentMask' in actions and 'layer.mask = state.originalMask' in actions
 assert 'if (*original) return;' in actions and 'method_getNumberOfArguments(method) != 2' in actions
-assert 'notification-platter-glass-0.1.39-' in (root / '.github/workflows/build.yml').read_text()
+assert 'notification-platter-glass-0.1.40-' in (root / '.github/workflows/build.yml').read_text()
 
 assert 'preferenceloader' in control
 root_plist = plistlib.loads((root / 'Prefs/Root.plist').read_bytes())

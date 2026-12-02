@@ -39,21 +39,32 @@ static UIView *NPGAncestorWithClass(UIView *view, NSString *name) {
     return nil;
 }
 
-static BOOL NPGContainsClassInSubtree(UIView *root, NSString *name) {
-    if ([NSStringFromClass(root.class) isEqualToString:name]) return YES;
-    for (UIView *child in root.subviews)
-        if (NPGContainsClassInSubtree(child, name)) return YES;
-    return NO;
+static void NPGFindLiveActivityContent(UIView *root, BOOL *hasCustomContent, BOOL *hasActivityContent) {
+    if (root == nil || (*hasCustomContent && *hasActivityContent)) return;
+    NSString *className = NSStringFromClass(root.class);
+    if ([className isEqualToString:@"PLPlatterCustomContentView"]) *hasCustomContent = YES;
+    if ([className isEqualToString:@"CSActivityItemContentView"]) *hasActivityContent = YES;
+    if (*hasCustomContent && *hasActivityContent) return;
+    for (UIView *child in root.subviews) {
+        NPGFindLiveActivityContent(child, hasCustomContent, hasActivityContent);
+        if (*hasCustomContent && *hasActivityContent) return;
+    }
+}
+
+// One subtree pass finds both classes, preserving the same exact activity test.
+static BOOL NPGContainsLiveActivityContent(UIView *platter) {
+    BOOL hasCustomContent = NO, hasActivityContent = NO;
+    NPGFindLiveActivityContent(platter, &hasCustomContent, &hasActivityContent);
+    return hasCustomContent && hasActivityContent;
 }
 
 // Live Activities and media-player notifications use a supplementary-hosting
-// path rather than NCNotificationShortLookView. Keep this exception tied to
-// both the notification-list cell and the specific activity content classes.
+// path rather than NCNotificationShortLookView. Keep the exception tied to the
+// same cell, hosting view, and both activity-content classes.
 static BOOL NPGIsLiveActivityPlatter(UIView *platter) {
     if (!NPGHasClassInAncestors(platter, @"NCNotificationListCell") ||
         !NPGHasClassInAncestors(platter, @"NCNotificationListSupplementaryHostingView")) return NO;
-    return NPGContainsClassInSubtree(platter, @"PLPlatterCustomContentView") &&
-           NPGContainsClassInSubtree(platter, @"CSActivityItemContentView");
+    return NPGContainsLiveActivityContent(platter);
 }
 
 static BOOL NPGIsPotentialLiveActivityPlatter(UIView *platter) {
@@ -61,17 +72,21 @@ static BOOL NPGIsPotentialLiveActivityPlatter(UIView *platter) {
            NPGHasClassInAncestors(platter, @"NCNotificationListSupplementaryHostingView");
 }
 
+static BOOL NPGIsShortLookNotificationPlatter(UIView *platter) {
+    return NPGHasClassInAncestors(platter, @"NCNotificationListCell") &&
+           NPGHasClassInAncestors(platter, @"NCNotificationShortLookView");
+}
+
 static BOOL NPGIsTargetPlatter(UIView *platter) {
-    if (!NPGHasClassInAncestors(platter, @"NCNotificationListCell")) return NO;
-    return NPGHasClassInAncestors(platter, @"NCNotificationShortLookView") ||
-           NPGIsLiveActivityPlatter(platter);
+    return NPGIsShortLookNotificationPlatter(platter) || NPGIsLiveActivityPlatter(platter);
 }
 
 static BOOL NPGIsTargetMaterial(UIView *view) {
     if (![NSStringFromClass(view.class) isEqualToString:@"MTMaterialView"]) return NO;
     UIView *platter = NPGAncestorWithClass(view, @"PLPlatterView");
-    if (!platter || !NPGIsTargetPlatter(platter)) return NO;
+    if (!platter) return NO;
     BOOL liveActivity = NPGIsLiveActivityPlatter(platter);
+    if (!liveActivity && !NPGIsShortLookNotificationPlatter(platter)) return NO;
     NSString *description = nil;
     @try { description = [view.layer description]; }
     @catch (__unused NSException *exception) { return NO; }
