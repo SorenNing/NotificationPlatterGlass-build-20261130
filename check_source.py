@@ -13,7 +13,7 @@ filter_data = plistlib.loads((root / 'NotificationPlatterGlass.plist').read_byte
 for value in ('UIVisualEffectView', 'UIBlurEffect', 'UIBlurEffectStyleSystemChromeMaterialLight',
               'NPGBlurStyleForIndex', 'NPGReadBlurStyle', 'npg_updateBlurStyle',
               'CFNotificationCenterAddObserver', 'plusL', 'kShadowSigma = 2.8',
-              'kShadowOffset = 8.03', 'kShadowOpacity = 0.015', 'kEdgeRimIntensity = 1.50',
+              'kShadowOffset = 8.03', 'kShadowOpacity = 0.015', 'kEdgeRimIntensity = 1.80',
               'overlapOcclusionView.hidden = fixed', 'BlurIntensityPercent', 'BlurOpacityPercent',
               'lightScale * 1.15', 'NPGCoverage',
               'NPGReadEdgeValue', 'npg_updateEdges', 'EdgeBrightnessPercent',
