@@ -1,4 +1,9 @@
-# NotificationPlatterGlass 0.1.40
+# NotificationPlatterGlass 0.1.41
+
+Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
+
+- Swipe stretch optimization (0.1.41): reuse only mathematically identical straight-section edge pixels while retaining the original full-resolution formulas for corners and transition bands. The gesture, blur, rim, glow, shadow and all effect parameters remain unchanged. Vertical notification scrolling keeps the one-pass Live Activity content scan from 0.1.40.
+- Device smoothness still requires on-device verification; lock-screen wake handling remains untouched.
 
 Notification-card glass for iOS 17.2.1, packaged for arm64 rootless and arm64e RootHide.
 
